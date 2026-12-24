@@ -9,19 +9,42 @@ test('hindi number words', () => {
   assert.equal(hindiWordsToDigits('ek sau bees'), '120');
 });
 
+test('commas are stripped before parsing', () => {
+  assert.equal(hindiWordsToDigits('1,240'), '1240');            // thousands joined
+  assert.equal(hindiWordsToDigits('paneer tikka 240, 3 butter'), 'paneer tikka 240 3 butter');
+});
+
+// The printed number on a bill line is the LINE TOTAL; price stored is UNIT price.
 test('bill lines', () => {
-  assert.deepEqual(parseBillLine('2 Paneer Tikka 240'), { name: 'Paneer Tikka', qty: 2, price: 240, conf: 'ok' });
-  assert.deepEqual(parseBillLine('Butter Naan x4 240'), { name: 'Butter Naan', qty: 4, price: 240, conf: 'ok' });
+  assert.deepEqual(parseBillLine('2 Paneer Tikka 240'), { name: 'Paneer Tikka', qty: 2, price: 120, conf: 'ok' });
+  assert.deepEqual(parseBillLine('Butter Naan x4 240'), { name: 'Butter Naan', qty: 4, price: 60, conf: 'ok' });
   assert.deepEqual(parseBillLine('DAL MAKHANI 180.00'), { name: 'Dal Makhani', qty: 1, price: 180, conf: 'ok' });
-  assert.deepEqual(parseBillLine('2 chai 20 40'), { name: 'Chai', qty: 2, price: 40, conf: 'ok' });
+  assert.deepEqual(parseBillLine('2 chai 20 40'), { name: 'Chai', qty: 2, price: 20, conf: 'ok' });
+  assert.deepEqual(parseBillLine('Chai x2'), { name: 'Chai', qty: 2, price: null, conf: 'low' });
+  assert.deepEqual(parseBillLine('2 Chai'), { name: 'Chai', qty: 2, price: null, conf: 'low' });
 });
 
 test('full bill with total, gst, noise', () => {
   const r = parseBillText(`HOTEL ANNAPURNA\nTable 4\n2 Paneer Tikka 240\n4 Butter Naan 240\nGST 5% 39\nTotal 819\nThank you`);
-  assert.equal(r.items.length, 2);
+  assert.equal(r.items.length, 2);                 // shop name is not an item
   assert.equal(r.billTotal, 819);
   assert.equal(r.extras.length, 1);
   assert.equal(r.extras[0].amount, 39);
+});
+
+test('dates, sub totals and times are not items', () => {
+  const r = parseBillText('Table 4  Date 21/12/26\nTime 20:11\n1 Thali 100\nSub Total 100\nTotal 100');
+  assert.equal(r.items.length, 1);
+  assert.deepEqual([r.items[0].name, r.items[0].price], ['Thali', 100]);
+  assert.equal(r.billTotal, 100);
+});
+
+test('discount is subtracted, not added', () => {
+  const r = parseBillText('1 Thali 500\nGST 5% 25\nDiscount 75\nTotal 450');
+  const extraSum = r.extras.reduce((s, e) => s + e.amount, 0);
+  assert.equal(extraSum, -50);                     // +25 −75
+  const neg = parseBillText('1 Thali 500\nDiscount -50\nTotal 450');
+  assert.equal(neg.extras[0].amount, -50);
 });
 
 test('hinglish kul total', () => {
@@ -29,15 +52,29 @@ test('hinglish kul total', () => {
   assert.equal(r.billTotal, 225);
 });
 
+// A spoken price is the line total ("2 naan 80" = two naan for ₹80).
 test('spoken items', () => {
   const items = parseSpokenItems('2 paneer tikka 240 3 butter naan 180');
   assert.equal(items.length, 2);
-  assert.deepEqual([items[0].name, items[0].qty, items[0].price], ['Paneer Tikka', 2, 240]);
-  assert.deepEqual([items[1].name, items[1].qty, items[1].price], ['Butter Naan', 3, 180]);
+  assert.deepEqual([items[0].name, items[0].qty, items[0].price], ['Paneer Tikka', 2, 120]);
+  assert.deepEqual([items[1].name, items[1].qty, items[1].price], ['Butter Naan', 3, 60]);
   const h = parseSpokenItems('do chai bees bees, bun maska chalis');
   assert.equal(h.length, 2);
-  assert.deepEqual([h[0].name, h[0].qty, h[0].price], ['Chai', 2, 40]);
+  // "bees bees" repeats the unit price: 2 chai at ₹20 each
+  assert.deepEqual([h[0].name, h[0].qty, h[0].price], ['Chai', 2, 20]);
   assert.deepEqual([h[1].name, h[1].qty, h[1].price], ['Bun Maska', 1, 40]);
+});
+
+test('spoken "2 naan 80" is ₹80 for the line, not ₹160', () => {
+  const items = parseSpokenItems('2 naan 80');
+  assert.deepEqual(items, [{ name: 'Naan', qty: 2, price: 40, conf: 'ok' }]);
+});
+
+test('spoken commas do not glue into names', () => {
+  const items = parseSpokenItems('2 paneer tikka 240, 3 butter naan 180');
+  assert.equal(items.length, 2);
+  assert.equal(items[0].name, 'Paneer Tikka');     // not "Paneer Tikka 240,"
+  assert.equal(items[1].name, 'Butter Naan');
 });
 
 test('people command', () => {

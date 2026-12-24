@@ -11,8 +11,11 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const COLORS = ['#e7b72e','#b7bd3a','#7fb069','#d08c1e','#9aa22b','#c2b280','#8fa31e','#e3c567'];
 
 // ---------- state ----------
+// v:2 — saved bills from older versions used a broken price model (line total
+// treated as unit price); discard them on load so wrong totals never reappear.
+const STATE_V = 2;
 const emptyState = () => ({
-  title: 'Bill', items: [], extras: [], billTotal: null,
+  v: STATE_V, title: 'Bill', items: [], extras: [], billTotal: null,
   people: [], mode: 'equal', fixed: {}, paid: {}, upi: '', step: 1,
 });
 let S = emptyState();
@@ -24,7 +27,11 @@ function save() { try { localStorage.setItem('hisaabsplit', JSON.stringify(S)); 
 function load() {
   try {
     const raw = localStorage.getItem('hisaabsplit');
-    if (raw) { const p = JSON.parse(raw); S = { ...emptyState(), ...p }; }
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && p.v === STATE_V) S = { ...emptyState(), ...p };
+      else S = { ...emptyState(), upi: (p && p.upi) || '' }; // old version: keep only the UPI ID
+    }
   } catch {}
 }
 
