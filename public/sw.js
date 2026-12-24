@@ -1,7 +1,7 @@
 // HisaabSplit service worker — network-first with cache fallback.
 // Bump CACHE whenever the shell changes so old copies are purged.
-const CACHE = 'hisaabsplit-v3';
-const CORE = ['/', '/favicon.svg', '/pay.html', '/patch.css'];
+const CACHE = 'hisaabsplit-v9';
+const CORE = ['/', '/favicon.svg', '/pay.html', '/patch.css', '/theme.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

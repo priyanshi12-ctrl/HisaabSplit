@@ -38,7 +38,7 @@
     return;
   }
   var amt = (Math.round(parseFloat(am) * 100) / 100).toFixed(2);
-  var upi = 'upi://pay?' + new URLSearchParams({ pa: pa, pn: pn || 'HisaabSplit', am: amt, cu: 'INR', tn: tn.slice(0, 60) }).toString();
+  var upi = 'upi://pay?' + new URLSearchParams({ pa: pa, pn: pn || pa, am: amt, cu: 'INR', tn: tn.slice(0, 60) }).toString();
   el.innerHTML =
     '<div class="amt">₹' + amt + '</div>' +
     '<p class="to">to ' + (pn ? esc(pn) : '—') + '</p>' +

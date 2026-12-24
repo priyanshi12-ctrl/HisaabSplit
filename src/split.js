@@ -2,6 +2,8 @@
 // All money maths is done in integer paise, so per-person shares always add up
 // to the exact bill total — including shared items, taxes, service charge and rounding.
 
+import { parseNonNegative } from './amount.js';
+
 export function itemTotal(it) {
   const p = typeof it.price === 'number' && isFinite(it.price) ? it.price : 0;
   const q = it.qty && it.qty > 0 ? it.qty : 1;
@@ -82,9 +84,14 @@ export function computeSplit({ items, extras = [], people, mode, fixed = {}, bil
       }
     }
   } else if (mode === 'fixed') {
-    const isFixed = (p) => fixed[p.id] != null && fixed[p.id] !== '' && isFinite(parseFloat(fixed[p.id]));
+    // a fixed amount is a typed or stored number of ₹0 or more; anything negative or
+    // invalid is an error, never a silent negative share
+    const isBlank = (p) => fixed[p.id] == null || String(fixed[p.id]).trim() === '';
+    const isFixed = (p) => !isBlank(p);
+    const bad = people.find(p => isFixed(p) && parseNonNegative(fixed[p.id]) == null);
+    if (bad) return { shares: [], total, error: `${bad.name}'s fixed amount must be a number of ₹0 or more` };
     const fixedPeople = people.filter(isFixed);
-    const fixedPaise = Object.fromEntries(fixedPeople.map(p => [p.id, toPaise(parseFloat(fixed[p.id]))]));
+    const fixedPaise = Object.fromEntries(fixedPeople.map(p => [p.id, toPaise(parseNonNegative(fixed[p.id]))]));
     const fixedSum = fixedPeople.reduce((s, p) => s + fixedPaise[p.id], 0);
     if (fixedSum > totalPaise) return { shares: [], total, error: `Fixed amounts total ${inr(toRupees(fixedSum))}, which is more than the bill of ${inr(total)}` };
     const rest = people.filter(p => !isFixed(p));
@@ -125,8 +132,9 @@ export function computeSplit({ items, extras = [], people, mode, fixed = {}, bil
 export function computeBalances(shares, paid = {}) {
   return shares.map(s => {
     const shareP = toPaise(s.amount);
-    const raw = paid[s.person.id];
-    const paidP = (raw == null || raw === '' || !isFinite(parseFloat(raw))) ? 0 : toPaise(parseFloat(raw));
+    // "1,000" is 1000; blank, negative or invalid counts as not paid (0)
+    const v = parseNonNegative(paid[s.person.id]);
+    const paidP = v == null ? 0 : toPaise(v);
     return { person: s.person, share: toRupees(shareP), paid: toRupees(paidP), net: toRupees(paidP - shareP) };
   });
 }

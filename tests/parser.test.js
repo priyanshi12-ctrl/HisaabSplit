@@ -89,8 +89,11 @@ test('split commands', () => {
   assert.equal(f.type, 'fixed');
   assert.equal(f.amount, 400);
   assert.deepEqual(f.personIds, ['a']);
-  const a = parseSplitCommand('paneer Rahul aur Priya', people, items);
+  // the command must say the item's name in full ("paneer tikka Rahul aur Priya");
+  // a single word of the item name is not a match any more — see tests/regressions.test.js
+  const a = parseSplitCommand('paneer tikka Rahul aur Priya', people, items);
   assert.equal(a.type, 'assign');
   assert.deepEqual(a.itemIds, ['i1']);
   assert.deepEqual(a.personIds, ['a', 'b']);
+  assert.equal(parseSplitCommand('paneer Rahul aur Priya', people, items).type, 'unknown');
 });

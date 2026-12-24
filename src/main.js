@@ -1,39 +1,31 @@
 // HisaabSplit — main app
 import { parseBillText, parseSpokenItems, parsePeopleCommand, parseSplitCommand } from './parser.js';
-import { computeSplit, itemsSum, itemTotal, inr, computeBalances, settle } from './split.js';
-import { upiLink, payPageLink, whatsappText, whatsappUrl, UPI_RE } from './upi.js';
+import { computeSplit, itemsSum, itemTotal, inr } from './split.js';
+import { UPI_RE, whatsappUrl } from './upi.js';
+import { makeId } from './ids.js';
+import { STATE_V, STORAGE_KEY, emptyState, loadState, saveState, readSaved, readAmountInput, parseDiscountAmount } from './state.js';
+import {
+  resultModel, summaryText, shareMessage, transferMessage, typedPrice,
+  UPI_ID_NOT_USED, UPI_OWNER_UNKNOWN, UPI_MISSING, upiMissingNote, upiOnOwnCard, upiClashNote,
+} from './views.js';
+import { escapeHtml, el, initial } from './render.js';
 import { SAMPLES } from './samples.js';
 import { listen, recognitionSupported, speakHindi } from './speech.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
-const COLORS = ['#e7b72e','#b7bd3a','#7fb069','#d08c1e','#9aa22b','#c2b280','#8fa31e','#e3c567'];
+const COLORS = ['#e7b72e', '#b7bd3a', '#7fb069', '#d08c1e', '#9aa22b', '#c2b280', '#8fa31e', '#e3c567'];
 
 // ---------- state ----------
-// v:2 — saved bills from older versions used a broken price model (line total
-// treated as unit price); discard them on load so wrong totals never reappear.
-const STATE_V = 2;
-const emptyState = () => ({
-  v: STATE_V, title: 'Bill', items: [], extras: [], billTotal: null,
-  people: [], mode: 'equal', fixed: {}, paid: {}, upi: '', step: 1,
-});
+// v:3 — a bill saved by an older version is discarded on load (it could hold wrong
+// prices and repeated ids); only the UPI ID is kept. Ids are unique on every page load.
 let S = emptyState();
-let seq = 1;
-const nid = () => 'id' + (seq++);
+const nid = () => makeId();
 let activeRec = null;
 
-function save() { try { localStorage.setItem('hisaabsplit', JSON.stringify(S)); } catch {} }
-function load() {
-  try {
-    const raw = localStorage.getItem('hisaabsplit');
-    if (raw) {
-      const p = JSON.parse(raw);
-      if (p && p.v === STATE_V) S = { ...emptyState(), ...p };
-      else S = { ...emptyState(), upi: (p && p.upi) || '' }; // old version: keep only the UPI ID
-    }
-  } catch {}
-}
+function save() { saveState(window.localStorage, S); }
+function load() { S = loadState(readSaved(window.localStorage)); }
 
 // ---------- toast ----------
 let toastT;
@@ -61,6 +53,17 @@ function startVoice({ onFinal, interimEl, btn, liveEl }) {
   });
 }
 
+// "Thali -5" -> "Thali": the rejected negative amount is not part of the item's name
+function cleanName(name) {
+  const cleaned = String(name).replace(/[-−]\s*\d[\d,]*(\.\d+)?/g, ' ').replace(/\s+/g, ' ').trim();
+  return cleaned || String(name);
+}
+
+// an item price is never negative, whatever the parser returned
+function safeItems(items) {
+  return items.map(it => (it.price != null && !(it.price >= 0) ? { ...it, price: null, conf: 'low' } : it));
+}
+
 // ---------- HERO DEMO ----------
 function heroRender(items, spoken) {
   const wrap = $('#heroReceipt'), ul = $('#heroItems');
@@ -85,14 +88,14 @@ $('#heroMic').addEventListener('click', () => {
     btn: $('#heroMic'),
     interimEl: $('#heroStatus'),
     onFinal: (t) => {
-      const items = parseSpokenItems(t);
+      const items = safeItems(parseSpokenItems(t));
       if (!items.length) { $('#heroStatus').textContent = 'Didn\'t catch that — try saying “2 chai 40”'; return; }
       heroRender(items, t);
     },
   });
 });
 $$('.chip.say').forEach(c => c.addEventListener('click', () => {
-  heroRender(parseSpokenItems(c.dataset.say), c.dataset.say);
+  heroRender(safeItems(parseSpokenItems(c.dataset.say)), c.dataset.say);
 }));
 
 // ---------- APP: render ----------
@@ -126,10 +129,16 @@ function renderItems() {
         <input class="i-price" value="${it.price != null ? it.price : ''}" placeholder="₹?" inputmode="decimal" aria-label="price" />
         <button class="del" aria-label="remove">✕</button>`;
       li.querySelector('.i-name').addEventListener('change', e => { it.name = e.target.value.trim() || it.name; save(); renderSplit(); });
-      li.querySelector('.i-qty').addEventListener('change', e => { it.qty = Math.max(1, parseInt(e.target.value) || 1); save(); renderTotals(); renderSplit(); });
+      li.querySelector('.i-qty').addEventListener('change', e => { it.qty = Math.max(1, parseInt(e.target.value.replace(/[,₹\s]/g, '')) || 1); save(); renderTotals(); renderSplit(); });
       li.querySelector('.i-price').addEventListener('change', e => {
-        const v = parseFloat(String(e.target.value).replace(/[,₹]/g, ''));
-        it.price = isNaN(v) ? null : v; it.conf = isNaN(v) ? 'low' : 'ok'; save(); renderItems(); renderTotals(); renderSplit();
+        // "1,000" is 1000; a negative or unreadable price is rejected — the old price stays
+        const r = readAmountInput(e.target.value);
+        if (!r.empty && r.value == null) {
+          toast('A price must be a number of ₹0 or more');
+          e.target.value = it.price != null ? it.price : '';
+          return;
+        }
+        it.price = r.value; it.conf = r.value == null ? 'low' : 'ok'; save(); renderItems(); renderTotals(); renderSplit();
       });
       li.querySelector('.del').addEventListener('click', () => {
         S.items = S.items.filter(x => x.id !== it.id); save(); renderItems(); renderTotals(); renderSplit();
@@ -140,6 +149,8 @@ function renderItems() {
   renderExtras();
   renderTotals();
 }
+
+const isDiscountLabel = (label) => /\bdiscount\b/i.test(String(label || ''));
 
 // editable taxes / service charge / discount lines
 function renderExtras() {
@@ -153,10 +164,30 @@ function renderExtras() {
       <input class="e-label" value="${escapeHtml(ex.label || 'Charge')}" maxlength="30" aria-label="charge name" />
       <input class="e-amount" value="${ex.amount != null ? ex.amount : ''}" placeholder="₹" inputmode="decimal" aria-label="charge amount" />
       <button class="del" aria-label="remove charge">✕</button>`;
-    li.querySelector('.e-label').addEventListener('change', e => { ex.label = e.target.value.trim() || 'Charge'; save(); renderSplit(); });
-    li.querySelector('.e-amount').addEventListener('change', e => {
-      const v = parseFloat(String(e.target.value).replace(/[,₹]/g, ''));
-      ex.amount = isNaN(v) ? 0 : v; save(); renderTotals(); renderSplit();
+    const amountInput = li.querySelector('.e-amount');
+    li.querySelector('.e-label').addEventListener('change', e => {
+      const label = e.target.value.trim() || 'Charge';
+      // a charge turned into a discount takes its amount below zero; the other way round, above
+      if (isDiscountLabel(label) && ex.amount > 0) ex.amount = -ex.amount;
+      else if (!isDiscountLabel(label) && ex.amount < 0) ex.amount = Math.abs(ex.amount);
+      ex.label = label; save(); renderExtras(); renderTotals(); renderSplit();
+    });
+    amountInput.addEventListener('change', e => {
+      if (isDiscountLabel(ex.label)) {
+        // the only place a minus sign is allowed: "-50" or "50" both take ₹50 off the bill
+        const v = parseDiscountAmount(e.target.value);
+        if (v == null) { toast('A discount must be a number'); e.target.value = ex.amount != null ? ex.amount : ''; return; }
+        ex.amount = v === 0 ? 0 : -Math.abs(v);
+      } else {
+        const r = readAmountInput(e.target.value);
+        if (!r.empty && r.value == null) {
+          toast('A charge can\'t be negative — rename it “Discount” to take money off the bill');
+          e.target.value = ex.amount != null ? ex.amount : '';
+          return;
+        }
+        ex.amount = r.value == null ? 0 : r.value;
+      }
+      save(); renderExtras(); renderTotals(); renderSplit();
     });
     li.querySelector('.del').addEventListener('click', () => {
       S.extras = S.extras.filter(x => x !== ex); save(); renderExtras(); renderTotals(); renderSplit();
@@ -175,8 +206,10 @@ $('#addChargeBtn').addEventListener('click', () => {
 });
 
 $('#billTotalInput').addEventListener('change', e => {
-  const v = parseFloat(String(e.target.value).replace(/[,₹]/g, ''));
-  S.billTotal = (isNaN(v) || v < 0) ? null : v;
+  // "1,000" is 1000; blank means "not given"; a negative or unreadable total is rejected
+  const r = readAmountInput(e.target.value);
+  if (!r.empty && r.value == null) { toast('The bill total must be a number of ₹0 or more'); e.target.value = S.billTotal != null ? S.billTotal : ''; return; }
+  S.billTotal = r.value;
   if (S.billTotal == null) e.target.value = '';
   save(); renderTotals(); renderSplit();
 });
@@ -193,8 +226,6 @@ function renderTotals() {
   } else note.hidden = true;
 }
 
-function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-
 // ---------- STEP 1 inputs ----------
 $('#btnType').addEventListener('click', () => {
   const b = $('#pasteBox'); b.hidden = !b.hidden; if (!b.hidden) $('#billText').focus();
@@ -210,26 +241,35 @@ $('#btnParseText').addEventListener('click', () => {
 function applyBillText(txt) {
   const r = parseBillText(txt);
   const spoken = r.items.length <= 1 ? parseSpokenItems(txt) : [];
-  const items = r.items.length ? r.items : spoken;
+  let items = r.items.length ? r.items : spoken;
   if (!items.length) { toast('No items found — keep a name and price on each line, like “naan 40”'); return; }
+  // a line like "chai -20" is still an item, but its negative price is thrown away
+  if (items.some(it => (it.price != null && it.price < 0) || it.price == null)) {
+    const neg = items.some(it => (it.price != null && it.price < 0) || /[-−]\s*\d/.test(String(it.name)));
+    if (neg) toast('A price can\'t be negative — add it by hand');
+  }
+  items = safeItems(items).map(it => (it.price == null && /[-−]\s*\d/.test(String(it.name)) ? { ...it, name: cleanName(it.name) } : it));
   S.items.push(...items.map(it => ({ ...it, id: nid() })));
   S.extras.push(...r.extras.map(e => ({ ...e, id: nid() })));
   if (r.billTotal != null) S.billTotal = r.billTotal;
   save(); renderItems(); renderSplit();
-  toast(`${items.length} item${items.length>1?'s':''} added` + (r.extras.length ? ` + ${r.extras.length} charge${r.extras.length>1?'s':''}` : ''));
+  toast(`${items.length} item${items.length > 1 ? 's' : ''} added` + (r.extras.length ? ` + ${r.extras.length} charge${r.extras.length > 1 ? 's' : ''}` : ''));
 }
 
 $('#addItemForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const name = $('#itemName').value.trim();
-  const price = parseFloat($('#itemPrice').value);
   if (!name) return;
-  S.items.push({ id: nid(), name: name.replace(/\b\w/g, c => c.toUpperCase()), qty: 1, price: isNaN(price) ? null : price, conf: isNaN(price) ? 'low' : 'ok' });
+  // "1,000" is 1000; blank price means "add the price later"; a negative or unreadable price is rejected
+  const raw = $('#itemPrice').value;
+  const price = typedPrice(raw);
+  if (String(raw).trim() !== '' && price == null) { toast('The price must be a number of ₹0 or more'); return; }
+  S.items.push({ id: nid(), name: name.replace(/\b\w/g, c => c.toUpperCase()), qty: 1, price, conf: price == null ? 'low' : 'ok' });
   $('#itemName').value = ''; $('#itemPrice').value = '';
   save(); renderItems(); renderSplit();
 });
 
-$('#billTitle').addEventListener('change', e => { S.title = e.target.value.trim() || 'Bill'; save(); });
+$('#billTitle').addEventListener('change', e => { S.title = e.target.value.trim() || 'Bill'; save(); renderResult(); });
 $('#receiptDate').textContent = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 // sample bills
@@ -238,7 +278,7 @@ $$('.sample-bill, .sample-card').forEach(b => b.addEventListener('click', () => 
   S = { ...emptyState(), title: s.title, upi: S.upi, items: [], extras: [], people: [] };
   $('#billTitle').value = s.title;
   const r = parseBillText(s.text);
-  S.items = r.items.map(it => ({ ...it, id: nid() }));
+  S.items = safeItems(r.items).map(it => ({ ...it, id: nid() }));
   S.extras = r.extras.map(e => ({ ...e, id: nid() }));
   S.billTotal = r.billTotal;
   S.people = s.people.map((n, i) => ({ id: nid(), name: n, color: COLORS[i % COLORS.length] }));
@@ -252,7 +292,7 @@ $('#btnSpeakItems').addEventListener('click', () => {
   startVoice({
     btn: $('#btnSpeakItems'), liveEl: $('#voiceLive'), interimEl: null,
     onFinal: (t) => {
-      const items = parseSpokenItems(t);
+      const items = safeItems(parseSpokenItems(t));
       if (!items.length) { toast('Didn\'t catch that — try saying “2 naan 80”'); return; }
       S.items.push(...items.map(it => ({ ...it, id: nid() })));
       save(); renderItems(); renderSplit();
@@ -309,17 +349,17 @@ function renderPeople() {
   wrap.innerHTML = '';
   if (!S.people.length) wrap.innerHTML = '<p class="hint">No names yet — add them above</p>';
   S.people.forEach(p => {
-    const el = document.createElement('span');
-    el.className = 'person-chip';
-    el.innerHTML = `<span class="avatar" style="background:${p.color}">${escapeHtml(p.name[0] || '?')}</span>${escapeHtml(p.name)}<button class="rm" aria-label="remove ${escapeHtml(p.name)}">✕</button>`;
-    el.querySelector('.rm').addEventListener('click', () => {
+    const node = document.createElement('span');
+    node.className = 'person-chip';
+    node.innerHTML = `<span class="avatar" style="background:${p.color}">${escapeHtml(initial(p.name))}</span>${escapeHtml(p.name)}<button class="rm" aria-label="remove ${escapeHtml(p.name)}">✕</button>`;
+    node.querySelector('.rm').addEventListener('click', () => {
       S.people = S.people.filter(x => x.id !== p.id);
       S.items.forEach(it => { if (it.assignees) it.assignees = it.assignees.filter(id => id !== p.id); });
       delete S.fixed[p.id];
       delete S.paid[p.id];
       save(); renderPeople(); renderSplit();
     });
-    wrap.appendChild(el);
+    wrap.appendChild(node);
   });
 }
 $('#personForm').addEventListener('submit', (e) => {
@@ -401,17 +441,26 @@ function renderSplit() {
     S.people.forEach(p => {
       const row = document.createElement('div');
       row.className = 'fixed-row';
-      row.innerHTML = `<label>${escapeHtml(p.name)}</label><input inputmode="decimal" placeholder="₹ empty = split the rest" value="${S.fixed[p.id] ?? ''}" />`;
-      row.querySelector('input').addEventListener('input', e => {
-        const v = e.target.value.trim();
-        if (v === '') delete S.fixed[p.id];
-        else S.fixed[p.id] = parseFloat(v);
+      row.innerHTML = `<label>${escapeHtml(p.name)}</label><input inputmode="decimal" placeholder="₹ empty = split the rest" value="${escapeHtml(S.fixed[p.id] ?? '')}" aria-label="fixed amount for ${escapeHtml(p.name)}" />`;
+      const input = row.querySelector('input');
+      const apply = () => {
+        // "1,000" is 1000; blank clears; negative or unreadable is rejected — the old value stays
+        const r = readAmountInput(input.value);
+        if (!r.empty && r.value == null) {
+          toast('A fixed amount must be a number of ₹0 or more');
+          input.value = S.fixed[p.id] ?? '';
+          renderPreview();
+          return;
+        }
+        if (r.empty) delete S.fixed[p.id];
+        else S.fixed[p.id] = r.value;
         save(); renderPreview();
-      });
+      };
+      input.addEventListener('change', apply);
       list.appendChild(row);
     });
     area.appendChild(list);
-    area.insertAdjacentHTML('beforeend', '<p class="fixed-note">Enter fixed amounts for anyone — the rest of the bill is split equally among the others.</p>');
+    area.insertAdjacentHTML('beforeend', '<p class="fixed-note">Enter fixed amounts for anyone — the rest of the bill is split equally among the others. Amounts can be ₹0 or more.</p>');
   }
   renderPreview();
 }
@@ -422,7 +471,7 @@ function renderPreview() {
   const r = computeSplit(splitArgs());
   if (r.error) { box.innerHTML = `<span class="lp-chip err">${escapeHtml(r.error)}</span>`; return; }
   box.innerHTML = r.shares.map(s =>
-    `<span class="lp-chip"><span class="avatar" style="background:${s.person.color};width:20px;height:20px;font-size:.7rem">${escapeHtml(s.person.name[0])}</span> ${escapeHtml(s.person.name)}: <b>${inr(s.amount)}</b></span>`
+    `<span class="lp-chip"><span class="avatar" style="background:${s.person.color};width:20px;height:20px;font-size:.7rem">${escapeHtml(initial(s.person.name))}</span> ${escapeHtml(s.person.name)}: <b>${inr(s.amount)}</b></span>`
   ).join('');
 }
 
@@ -480,12 +529,98 @@ $('#upiId').addEventListener('input', e => { S.upi = e.target.value.trim(); save
 
 function currentSplit() { return computeSplit(splitArgs()); }
 
-function settlementNow() {
-  const r = currentSplit();
-  if (r.error || !r.shares.length) return { r, transfers: [], balances: [] };
-  const balances = computeBalances(r.shares, S.paid);
-  const transfers = settle(balances);
-  return { r, transfers, balances };
+function currentModel() {
+  return resultModel({ split: currentSplit(), paid: S.paid, upi: S.upi, title: S.title || 'Bill', origin: location.origin });
+}
+
+function btn(cls, text, onClick) {
+  const b = document.createElement('button');
+  b.className = cls; b.textContent = text;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+// A share card — shown before anyone has said who paid.
+function shareCard(c, idx) {
+  const card = el('div', { class: 'result-card' });
+  card.style.animationDelay = (idx * 0.07) + 's';
+  card.innerHTML = `
+    <div class="rc-head"><span class="avatar" style="background:${c.person.color}">${escapeHtml(initial(c.person.name))}</span><b>${escapeHtml(c.person.name)}</b></div>
+    <div class="rc-amount">${inr(c.amount)} <small>${c.amount === 0 ? '' : 'their share'}</small></div>
+    <div class="rc-break">${c.lines.map(l => escapeHtml(l.label)).join(' · ') || '—'}</div>
+    <div class="rc-actions"></div>
+    <div class="qr-box" hidden></div>`;
+  const acts = card.querySelector('.rc-actions');
+  if (c.self) {
+    // this card is for the person whose own UPI ID is entered: the money comes to him, so no pay request for him
+    acts.appendChild(el('span', { class: 'hint small' }, `${c.person.name} receives the money — nothing to pay here.`));
+  }
+  if (c.upiLink) {
+    // a card made out to its own person, with that person's own UPI ID: the request is for the money coming to him
+    const pay = el('a', { class: 'btn btn-primary', href: c.upiLink }, 'UPI request');
+    acts.appendChild(pay);
+    acts.appendChild(btn('btn btn-ghost', 'QR code', () => showQr(card.querySelector('.qr-box'), c.upiLink)));
+    acts.appendChild(btn('btn btn-ghost', 'Copy pay link', async () => { await copyText(c.payUrl); toast('Pay link copied — paste it anywhere'); }));
+  } else if (!c.self) {
+    // no UPI ID to pay to yet. This card is for a person who has no UPI ID of his own — or his
+    // own UPI ID is not in the standard shape (it is then never put into a link).
+    const ownTyped = c.person.upi != null && String(c.person.upi).trim() !== '';
+    acts.appendChild(btn('btn btn-ghost', ownTyped ? `Fix ${c.person.name}'s UPI ID` : `Add ${c.person.name}'s UPI ID below`, () => focusUpi(c.person.name)));
+  }
+  // a personal message carries the pay link, so it is only offered when there is a link to somebody else
+  const wa = el('a', { class: 'btn btn-ghost', target: '_blank', rel: 'noopener', href: whatsappUrl(shareMessage(c, S.title)) }, 'WhatsApp');
+  if (c.self) wa.hidden = true;
+  acts.appendChild(wa);
+  return card;
+}
+
+// A settlement transfer — who pays whom, with a pay link to the receiver.
+function transferRow(t) {
+  const row = el('div', { class: 'settle-row' });
+  row.innerHTML = `
+    <span class="settle-text"><b>${escapeHtml(t.from.name)}</b> pays <b>${escapeHtml(t.to.name)}</b> <b class="settle-amt">${inr(t.amount)}</b></span>
+    <span class="settle-actions"></span>
+    <div class="qr-box" hidden></div>`;
+  const acts = row.querySelector('.settle-actions');
+  if (t.upiLink) {
+    acts.appendChild(el('a', { class: 'btn btn-primary btn-small', href: t.upiLink }, 'Pay via UPI'));
+    acts.appendChild(btn('btn btn-ghost btn-small', 'QR', () => showQr(row.querySelector('.qr-box'), t.upiLink)));
+    acts.appendChild(btn('btn btn-ghost btn-small', 'Copy link', async () => { await copyText(t.payUrl); toast('Pay link copied — paste it anywhere'); }));
+  } else {
+    acts.appendChild(btn('btn btn-ghost btn-small', t.to.upi ? `Fix ${t.to.name}'s UPI ID` : `Add ${t.to.name}'s UPI ID`, () => focusUpi(t.to.name)));
+  }
+  const remind = el('a', { class: 'btn btn-ghost btn-small', target: '_blank', rel: 'noopener', href: whatsappUrl(transferMessage(t, S.title)) }, 'Remind');
+  acts.appendChild(remind);
+  return row;
+}
+
+function focusUpi(name) {
+  const idx = S.people.findIndex(p => p.name === name);
+  const inputs = $$('#whoPaid .paid-upi');
+  const input = inputs[idx];
+  if (input) { input.hidden = false; input.focus(); }
+  toast(`Enter ${name}'s UPI ID under “Who paid?” — it is used for ${name} only`);
+}
+
+// What to say about UPI IDs for the current result, or '' when there is nothing to say.
+// (a) settlement is shown: who still needs a UPI ID, a clash, or a UPI ID at the top that is not used
+function upiNote(model) {
+  if (model.clashNames.length) return upiClashNote(model.clashNames);
+  const out = [];
+  if (model.missingUpi.length) out.push(upiMissingNote(model.missingUpi));
+  if (model.upiNotUsed) out.push(UPI_ID_NOT_USED);
+  return out.join('\n');
+}
+// (b) nobody has said who paid yet: it is not known who receives the money, so nobody is asked to
+// pay a UPI ID — everybody, including whoever paid, is asked to say who paid
+function askNote(model) {
+  const out = [];
+  if (model.clashNames.length) out.push(upiClashNote(model.clashNames));
+  else if (model.upiFromTop) out.push(upiOnOwnCard(model.upiFromTop.person.name));
+  else if (model.missingUpi.length) out.push(upiMissingNote(model.missingAskers));
+  if (model.payeeUnknown) out.push(UPI_OWNER_UNKNOWN);
+  else if (!model.clashNames.length && !model.upiFromTop && model.upiUnusedAsk) out.push(UPI_ID_NOT_USED);
+  return out.join('\n');
 }
 
 function renderResult() {
@@ -496,169 +631,185 @@ function renderResult() {
   $('#resultMeta').textContent = `Total ${inr(r.total)} · ${S.people.length} ${S.people.length === 1 ? 'person' : 'people'} · ${modeLabel}`;
   const wrap = $('#resultCards');
   wrap.innerHTML = '';
+  $('#settleList').innerHTML = '';
+  $('#resultSettle').hidden = true;
+  $('#whoNote').hidden = true;
   if (r.error) {
     wrap.innerHTML = `<p class="lp-chip err">${escapeHtml(r.error)}</p>`;
     $('#settleWrap').hidden = true;
     return;
   }
+  const model = currentModel();
+  // "Your UPI ID" is asked for before anybody has said who paid; from then on the UPI ID that
+  // counts is each receiver's own, under "Who paid?"
+  $('#upiSetup').hidden = model.state.entered;
   const vpaOk = UPI_RE.test(S.upi);
-  r.shares.forEach((s, idx) => {
-    const card = document.createElement('div');
-    card.className = 'result-card';
-    card.style.animationDelay = (idx * 0.07) + 's';
-    const link = vpaOk ? upiLink({ vpa: S.upi, payee: S.title, amount: s.amount, note: S.title }) : null;
-    const payUrl = vpaOk ? payPageLink(location.origin, { vpa: S.upi, payee: S.title, amount: s.amount, note: S.title }) : null;
-    card.innerHTML = `
-      <div class="rc-head"><span class="avatar" style="background:${s.person.color}">${escapeHtml(s.person.name[0])}</span><b>${escapeHtml(s.person.name)}</b></div>
-      <div class="rc-amount">${inr(s.amount)} <small>${s.amount === 0 ? '' : 'to pay'}</small></div>
-      <div class="rc-break">${s.lines.slice(0, 4).map(l => escapeHtml(l.label)).join(' · ') || '—'}</div>
-      <div class="rc-actions"></div>
-      <div class="qr-box" hidden></div>`;
-    const acts = card.querySelector('.rc-actions');
-    if (link) {
-      const pay = document.createElement('a');
-      pay.className = 'btn btn-primary'; pay.href = link; pay.textContent = 'UPI request';
-      acts.appendChild(pay);
-      const qr = document.createElement('button');
-      qr.className = 'btn btn-ghost'; qr.textContent = 'QR code';
-      qr.addEventListener('click', () => showQr(card.querySelector('.qr-box'), link));
-      acts.appendChild(qr);
-      const cp = document.createElement('button');
-      cp.className = 'btn btn-ghost'; cp.textContent = 'Copy pay link';
-      cp.addEventListener('click', async () => { await copyText(payUrl); toast('Pay link copied — paste it anywhere'); });
-      acts.appendChild(cp);
+  if (!model.state.entered && S.upi && !vpaOk) wrap.appendChild(el('p', { class: 'upi-err' }, 'That UPI ID doesn\'t look right — format: name@bank'));
+
+  if (model.phase === 'settle') {
+    // Payments are entered and add up: only the settlement transfers are shown and shared.
+    $('#settleSummary').textContent = model.who.text;
+    $('#resultSettle').hidden = false;
+    if (model.transfers.length) {
+      model.transfers.forEach(t => $('#settleList').appendChild(transferRow(t)));
+      const n = model.transfers.length;
+      $('#settleList').appendChild(el('p', { class: 'hint small' }, n === 1 ? 'This one payment clears every balance.' : `These ${n} payments clear every balance — the fewest possible for this bill.`));
     } else {
-      const b = document.createElement('button');
-      b.className = 'btn btn-ghost'; b.textContent = S.upi ? 'Fix the UPI ID' : 'Add your UPI ID above';
-      b.addEventListener('click', () => $('#upiId').focus());
-      acts.appendChild(b);
+      $('#settleList').appendChild(el('p', { class: 'settle-done' }, 'All settled — nobody owes anything.'));
     }
-    const wa = document.createElement('a');
-    wa.className = 'btn btn-ghost'; wa.target = '_blank'; wa.rel = 'noopener';
-    wa.textContent = 'WhatsApp';
-    wa.href = whatsappUrl(`${s.person.name}, your share for ${S.title} is ${inr(s.amount)}.` + (payUrl ? `\nPay here: ${payUrl}` : '') + '\n— HisaabSplit');
-    acts.appendChild(wa);
-    wrap.appendChild(card);
-  });
-  if (S.upi && !vpaOk) {
-    wrap.insertAdjacentHTML('afterbegin', '<p class="upi-err">That UPI ID doesn\'t look right — format: name@bank</p>');
+    const extra = upiNote(model);
+    if (extra) $('#settleList').appendChild(el('p', { class: 'hint small' }, extra));
+  } else {
+    // Before anyone has said who paid — or while the amounts paid do not add up —
+    // each share is listed. Nobody is asked to pay any UPI ID here: a card only carries a link
+    // made out to the card holder himself, with his own UPI ID.
+    if (model.phase === 'blocked') {
+      const note = $('#whoNote');
+      note.hidden = false;
+      note.className = 'mismatch warn';
+      note.textContent = model.who.text;
+    }
+    model.cards.forEach((c, i) => {
+      const card = shareCard(c, i);
+      const acts = card.querySelector('.rc-actions');
+      if (model.phase === 'blocked') {
+        acts.innerHTML = '';
+        acts.appendChild(el('span', { class: 'hint small' }, 'Payments are on hold until the amounts paid add up to the bill total.'));
+      } else {
+        // nobody has said who paid: a card is never sent to anybody as a request to pay — the
+        // full summary below (it asks "Who paid?") is what gets shared. The one link that stays
+        // is the UPI request made out to the card holder himself, with his own UPI ID: it is for
+        // whoever owes him, once it is known who paid.
+        acts.querySelectorAll('a').forEach(a => { if (!String(a.getAttribute('href') || '').startsWith('upi:')) a.remove(); });
+        acts.querySelectorAll('button').forEach(b => b.remove());
+        const who = (model.receiverNames || []).join(' and ');
+        acts.appendChild(el('span', { class: 'hint small' }, c.self
+          ? 'This request is made out to you, with your own UPI ID — nothing to pay on this card.'
+          : who
+            ? `Or say who paid under “Who paid?” below — the money goes to ${who}.`
+            : 'Nobody has said who paid yet — nobody is asked to pay.'));
+      }
+      wrap.appendChild(card);
+    });
+    if (model.phase === 'ask') {
+      const note = $('#whoNote');
+      note.hidden = false;
+      note.className = 'hint who-ask';
+      note.textContent = model.who.text;
+      const extra = askNote(model);
+      if (extra) note.textContent += '\n' + extra;
+    }
   }
-  // everyone together on WhatsApp (pay page links are tappable there)
-  const all = document.createElement('div');
-  all.className = 'result-card';
+
+  // share the summary (follows the phase: question, blocked note, or settlement transfers)
+  const text = summaryText(model);
+  const all = el('div', { class: 'result-card' });
   all.style.gridColumn = '1 / -1';
   all.innerHTML = `<div class="rc-head"><b>Send the full summary</b></div>`;
-  const allActs = document.createElement('div');
-  allActs.className = 'rc-actions';
-  const { transfers } = settlementNow();
-  const payLinks = {};
-  if (vpaOk) r.shares.forEach(s => { if (s.amount > 0) payLinks[s.person.id] = payPageLink(location.origin, { vpa: S.upi, payee: S.title, amount: s.amount, note: S.title }); });
-  const settleLines = transfers.map(t => `${t.from.name} → ${t.to.name}: ${inr(t.amount)}`);
-  const waText = whatsappText({ title: S.title, shares: r.shares, payerVpa: vpaOk ? S.upi : null, inrFmt: inr, payLinks, settleLines });
-  const waAll = document.createElement('a');
-  waAll.className = 'btn btn-primary'; waAll.target = '_blank'; waAll.rel = 'noopener';
-  waAll.href = whatsappUrl(waText); waAll.textContent = 'Share on WhatsApp';
-  const cpAll = document.createElement('button');
-  cpAll.className = 'btn btn-ghost'; cpAll.textContent = 'Copy summary';
-  cpAll.addEventListener('click', async () => { await copyText(waText); toast('Summary copied'); });
-  allActs.appendChild(waAll); allActs.appendChild(cpAll);
+  const allActs = el('div', { class: 'rc-actions' });
+  allActs.appendChild(el('a', { class: 'btn btn-primary', target: '_blank', rel: 'noopener', href: whatsappUrl(text) }, 'Share on WhatsApp'));
+  allActs.appendChild(btn('btn btn-ghost', 'Copy summary', async () => { await copyText(text); toast('Summary copied'); }));
   all.appendChild(allActs);
   wrap.appendChild(all);
 
-  // who owes whom
+  // who paid (always available — it is how the result moves from shares to settlement)
   $('#settleWrap').hidden = false;
   renderWhoPaid(r);
-  renderSettle();
 }
 
-// ---------- who paid + settle up ----------
+// ---------- who paid ----------
 function renderWhoPaid(r) {
   const box = $('#whoPaid');
   box.innerHTML = '';
-  r.shares.forEach(s => {
-    const p = s.person;
-    const row = document.createElement('div');
-    row.className = 'paid-row';
-    row.innerHTML = `
-      <span class="paid-who"><span class="avatar" style="background:${p.color}">${escapeHtml(p.name[0])}</span>${escapeHtml(p.name)}</span>
-      <input class="paid-amt" inputmode="decimal" placeholder="paid ₹" value="${S.paid[p.id] ?? ''}" aria-label="amount paid by ${escapeHtml(p.name)}" />
-      <button class="chip paid-full" title="${escapeHtml(p.name)} paid the whole bill">paid full bill</button>
-      <input class="paid-upi" placeholder="UPI ID (optional)" value="${escapeHtml(p.upi || '')}" aria-label="UPI ID of ${escapeHtml(p.name)}" autocomplete="off" />`;
-    row.querySelector('.paid-amt').addEventListener('input', e => {
-      const v = e.target.value.trim();
-      if (v === '') delete S.paid[p.id];
-      else S.paid[p.id] = v;
-      save(); renderSettle();
-    });
-    row.querySelector('.paid-full').addEventListener('click', () => {
-      S.paid = {};
-      S.paid[p.id] = String(r.total);
-      save(); renderWhoPaid(r); renderSettle();
-      toast(`${p.name} paid the full bill`);
-    });
-    row.querySelector('.paid-upi').addEventListener('change', e => {
-      const v = e.target.value.trim();
-      if (v && !UPI_RE.test(v)) toast('That UPI ID doesn\'t look right — format: name@bank');
-      p.upi = v;
-      save(); renderSettle();
-    });
-    box.appendChild(row);
-  });
+  const paying = anyPaid();
+  if (!paying) {
+    // Nobody has said who paid yet. A single-person bill has nothing to settle. Otherwise each
+    // person can say what they paid ("paid full bill" included); an own UPI ID is only asked
+    // of whoever receives the money, when that is known already (one own UPI ID entered, or
+    // "Your UPI ID" is somebody's own ID).
+    if (S.people.length < 2) {
+      const more = document.createElement('p');
+      more.className = 'hint small paid-more';
+      more.textContent = 'This bill has one person — there is nobody to settle up with.';
+      box.appendChild(more);
+      return;
+    }
+    const receivers = r.receivers || [];
+    (receivers.length ? receivers : S.people).forEach(p => box.appendChild(paidRow(p, r, paying)));
+    return;
+  }
+  // somebody has said what they paid: every person has a row — what they paid, and the UPI ID
+  // for money that has to come to them
+  r.shares.forEach(s => box.appendChild(paidRow(s.person, r, paying)));
 }
 
-function renderSettle() {
-  const list = $('#settleList');
-  list.innerHTML = '';
-  const { r, transfers, balances } = settlementNow();
-  if (r.error) return;
-  const anyPaid = balances.some(b => b.paid > 0);
-  if (!anyPaid) {
-    list.innerHTML = '<p class="hint">Enter who paid above — the fewest payments to settle will appear here.</p>';
-    return;
-  }
-  if (!transfers.length) {
-    list.innerHTML = '<p class="settle-done">All settled — nobody owes anything.</p>';
-    return;
-  }
-  transfers.forEach(t => {
-    const row = document.createElement('div');
-    row.className = 'settle-row';
-    const toUpi = t.to.upi && UPI_RE.test(t.to.upi) ? t.to.upi : null;
-    const note = S.title;
-    const link = toUpi ? upiLink({ vpa: toUpi, payee: t.to.name, amount: t.amount, note }) : null;
-    const payUrl = toUpi ? payPageLink(location.origin, { vpa: toUpi, payee: t.to.name, amount: t.amount, note }) : null;
-    row.innerHTML = `
-      <span class="settle-text"><b>${escapeHtml(t.from.name)}</b> pays <b>${escapeHtml(t.to.name)}</b> <b class="settle-amt">${inr(t.amount)}</b></span>
-      <span class="settle-actions"></span>
-      <div class="qr-box" hidden></div>`;
-    const acts = row.querySelector('.settle-actions');
-    if (link) {
-      const pay = document.createElement('a');
-      pay.className = 'btn btn-primary btn-small'; pay.href = link; pay.textContent = 'Pay via UPI';
-      acts.appendChild(pay);
-      const qr = document.createElement('button');
-      qr.className = 'btn btn-ghost btn-small'; qr.textContent = 'QR';
-      qr.addEventListener('click', () => showQr(row.querySelector('.qr-box'), link));
-      acts.appendChild(qr);
-      const wa = document.createElement('a');
-      wa.className = 'btn btn-ghost btn-small'; wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = 'Remind';
-      wa.href = whatsappUrl(`${t.from.name}, please pay ${inr(t.amount)} to ${t.to.name} for ${S.title}.\nPay here: ${payUrl}\n— HisaabSplit`);
-      acts.appendChild(wa);
-    } else {
-      const b = document.createElement('button');
-      b.className = 'btn btn-ghost btn-small'; b.textContent = `Add ${t.to.name}'s UPI ID`;
-      b.addEventListener('click', () => {
-        const inputs = $$('#whoPaid .paid-upi');
-        const idx = S.people.findIndex(p => p.id === t.to.id);
-        inputs[idx]?.focus();
-        toast(`Enter ${t.to.name}'s UPI ID above to enable payments`);
-      });
-      acts.appendChild(b);
+// One person under "Who paid?": what they paid, and their own UPI ID.
+function paidRow(p, r, paying) {
+  const row = document.createElement('div');
+  row.className = 'paid-row';
+  const upiBox = `<input class="paid-upi" placeholder="UPI ID to receive money" value="${escapeHtml(p.upi || '')}" aria-label="UPI ID of ${escapeHtml(p.name)}" autocomplete="off" />`;
+  // before anybody has said who paid, an own UPI ID is only asked of whoever receives the money
+  const askUpi = paying || (r.receivers || []).some(x => x.id === p.id);
+  row.innerHTML = `
+    <span class="paid-who"><span class="avatar" style="background:${p.color}">${escapeHtml(initial(p.name))}</span><span class="paid-name">${escapeHtml(p.name)}</span></span>
+    <span class="paid-in${askUpi ? '' : ' paid-in-2'}">
+      ${askUpi && !paying ? upiBox : ''}
+      <input class="paid-amt" inputmode="decimal" placeholder="paid ₹" value="${escapeHtml(S.paid[p.id] ?? '')}" aria-label="amount paid by ${escapeHtml(p.name)}" />
+      <button class="chip paid-full" title="${escapeHtml(p.name)} paid the whole bill">paid full bill</button>
+      ${askUpi && paying ? upiBox : ''}
+    </span>`;
+  const amt = row.querySelector('.paid-amt');
+  amt.addEventListener('change', e => {
+    // "1,000" is 1000; blank clears; negative or unreadable is rejected — the old value stays
+    const v = readAmountInput(e.target.value);
+    if (!v.empty && v.value == null) {
+      toast('An amount paid must be a number of ₹0 or more');
+      e.target.value = S.paid[p.id] ?? '';
+      return;
     }
-    list.appendChild(row);
+    if (v.empty) delete S.paid[p.id];
+    else S.paid[p.id] = v.value;
+    save(); refreshResultKeepingFocus();
   });
-  const n = transfers.length;
-  list.insertAdjacentHTML('beforeend', `<p class="hint small">${n} payment${n > 1 ? 's' : ''} clears every balance${n > 1 ? ' — the fewest possible for this bill' : ''}.</p>`);
+  row.querySelector('.paid-full').addEventListener('click', () => {
+    // "paid full bill" = exactly the bill total: what the printed total says when one is
+    // printed, otherwise what the items add up to
+    S.paid = {};
+    S.paid[p.id] = billAmount(r);
+    save(); renderResult();
+    toast(`${p.name} paid the full bill`);
+  });
+  row.querySelector('.paid-upi')?.addEventListener('change', e => {
+    // an own UPI ID is the UPI ID of whoever receives the money — it is only ever used for this person
+    const v = e.target.value.trim();
+    if (v && !anyPaid() && !(r.receivers || []).some(x => x.id === p.id)) {
+      toast('First enter who paid — an own UPI ID belongs to whoever receives the money');
+      e.target.value = p.upi || '';
+      return;
+    }
+    if (v && !UPI_RE.test(v)) toast('That UPI ID doesn\'t look right — format: name@bank');
+    p.upi = v;
+    save(); renderResult();
+  });
+  return row;
+}
+
+// has anybody said what they paid? (a blank box does not count)
+function anyPaid() { return Object.keys(S.paid).length > 0; }
+
+// The amount to settle: the printed bill total when there is one, otherwise the items with charges less discounts.
+function billAmount(r) {
+  return S.billTotal != null && S.billTotal !== '' ? Number(S.billTotal) : r.total;
+}
+
+// redraw the result without throwing away the box the person is typing in
+function refreshResultKeepingFocus() {
+  const a = document.activeElement;
+  const cls = a && (a.classList.contains('paid-amt') ? 'paid-amt' : a.classList.contains('paid-upi') ? 'paid-upi' : null);
+  const rows = $$('#whoPaid .paid-row');
+  const idx = cls ? rows.indexOf(a.closest('.paid-row')) : -1;
+  renderResult();
+  if (cls && idx >= 0) $$('#whoPaid .' + cls)[idx]?.focus();
 }
 
 async function copyText(t) {
@@ -694,10 +845,11 @@ function init() {
   renderItems(); renderPeople();
   setStep(S.items.length ? Math.min(S.step || 1, 4) : 1);
   const io = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
-  $$('.reveal').forEach(el => io.observe(el));
+  $$('.reveal').forEach(node => io.observe(node));
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 }
-window.__hs = true; try { sessionStorage.removeItem('hsr'); } catch {}
+window.__hs = true; window.__hsStateVersion = STATE_V; window.__hsStorageKey = STORAGE_KEY;
+try { sessionStorage.removeItem('hsr'); } catch {}
 init();

@@ -75,6 +75,12 @@
   grid-template-columns: minmax(90px, 1fr) 100px auto minmax(120px, 1.2fr);
   gap: 8px; align-items: center;
 }
+/* who | [paid ₹ · paid full bill · UPI ID] — the three boxes always stay on one line */
+.paid-row { grid-template-columns: minmax(90px, 1fr) minmax(0, 3.4fr); }
+.paid-in { display: grid; grid-template-columns: 100px auto minmax(120px, 1fr); gap: 8px; align-items: center; min-width: 0; }
+.paid-in.paid-in-2 { grid-template-columns: 100px auto; justify-content: start; }
+.upi-setup label small { font-weight: 400; color: var(--ink-soft, #b9b5a1); font-size: .85em; }
+.upi-setup[hidden] { display: none; }
 .paid-who { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
 .paid-who .avatar {
   width: 26px; height: 26px; border-radius: 50%;
@@ -110,7 +116,92 @@
 .settle-done { color: var(--olive, #b7bd3a); font-weight: 600; }
 
 @media (max-width: 640px) {
-  .paid-row { grid-template-columns: 1fr 1fr; }
+  .paid-row { grid-template-columns: 1fr; }
+  .paid-in { grid-template-columns: 1fr auto; }
+  .paid-in .paid-upi { grid-column: 1 / -1; }
   .paid-who { grid-column: 1 / -1; }
   .settle-row { flex-direction: column; align-items: flex-start; }
 }
+
+/* result: who-paid note and the settlement block */
+.who-note { margin: 0 0 14px; }
+.who-note.who-ask { color: var(--ink-soft, #b9b5a1); font-weight: 600; border: 1px dashed var(--line-2, #3a3b29); border-radius: 12px; padding: 10px 14px; background: var(--paper-2, #12130d); }
+.settle-wrap.result-settle { margin-top: 0; margin-bottom: 22px; border-color: var(--olive-deep, #9aa22b); }
+.settle-summary { color: var(--ink-soft, #b9b5a1); font-size: .95rem; }
+.paid-row .paid-amt.bad { border-color: var(--red, #ff8787); }
+
+/* anything the code hides with the hidden attribute must stay hidden, even when a class
+   rule sets display (the "Listening..." bar was showing all the time because of that) */
+body [hidden] { display: none !important; }
+
+/* voice table: the header row's second label was light-on-brass, and the quoted
+   examples already carry their own quotation marks, so the decorative ones doubled up */
+body .vhead span, body .vhead span:last-child { color: #0b0c08; }
+body .vrow span:first-child:before, body .vrow span:first-child:after { content: none; }
+
+/* a block must never stay invisible because the observer was skipped past it: dragging the
+   scrollbar to the bottom, or pressing End, can jump over the threshold. Anything still
+   unrevealed fades itself in shortly after load. */
+@keyframes revealFallback { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+body .reveal:not(.in) { animation: revealFallback .5s ease 2.2s forwards; }
+
+/* one page, one background: no alternating bands, so the paper and its dot grid run from
+   the top of the page straight through to the footer (the hairlines stay as dividers) */
+html body .strip,
+html body .app-section,
+html body .voice-section,
+html body .footer { background: transparent; }
+
+/* ---- light mode ---- */
+/* the same olive and brass, read on paper instead of night. the palette is variables, so
+   the bundled stylesheet repaints with it; the few colours it hardcodes are overridden
+   below with enough weight to win over that later stylesheet. */
+html[data-theme="light"] {
+  --paper: #f7f5ea;
+  --paper-2: #efece0;
+  --ink: #191b12;
+  --ink-soft: #41432f;
+  --ink-faint: #66684f;
+  --brass: #d9a60c;
+  --brass-deep: #b3860a;
+  --brass-soft: rgba(217, 166, 12, .16);
+  --olive: #6f7a15;
+  --olive-deep: #5a6410;
+  --olive-soft: rgba(111, 122, 21, .14);
+  --green: #5f7a1a;
+  --green-soft: rgba(95, 122, 26, .14);
+  --red: #b3362c;
+  --red-soft: rgba(179, 54, 44, .10);
+  --amber-soft: rgba(217, 166, 12, .18);
+  --line: #ded9c4;
+  --line-2: #c8c2a9;
+  --card: #fffdf5;
+  --shadow: 0 1px 2px rgba(35, 32, 16, .10), 0 16px 40px -16px rgba(35, 32, 16, .22);
+  --dot: rgba(111, 122, 21, .13);
+}
+html[data-theme="light"] body {
+  background: #f7f5ea;
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  color: #191b12;
+}
+html[data-theme="light"] .nav { background: rgba(247, 245, 234, .88); }
+html[data-theme="light"] .footer { color: #4f5238; }
+html[data-theme="light"] .footer a:hover { color: #b3860a; }
+html[data-theme="light"] .receipt,
+html[data-theme="light"] .mini-receipt,
+html[data-theme="light"] .result-card,
+html[data-theme="light"] .fixed-row input,
+html[data-theme="light"] .upi-setup input { background: #fffdf5; }
+html[data-theme="light"] .workspace,
+html[data-theme="light"] .demo-card { box-shadow: 0 1px 2px rgba(35, 32, 16, .08), 0 18px 44px -22px rgba(35, 32, 16, .22); }
+/* the switch itself */
+.theme-toggle {
+  display: grid; place-items: center; width: 38px; height: 38px; flex: none;
+  border: 1px solid var(--line-2); border-radius: 11px; background: transparent;
+  color: var(--ink-soft); transition: color .2s, border-color .2s, transform .2s;
+}
+.theme-toggle:hover { color: var(--brass); border-color: var(--brass); transform: rotate(-12deg); }
+.theme-toggle:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.theme-toggle .i-moon { display: none; }
+html[data-theme="light"] .theme-toggle .i-sun { display: none; }
+html[data-theme="light"] .theme-toggle .i-moon { display: block; }

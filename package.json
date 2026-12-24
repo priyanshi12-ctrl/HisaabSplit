@@ -2,7 +2,7 @@
   "name": "hisaabsplit",
   "version": "1.0.0",
   "private": true,
-  "description": "Bill phaad do — photo se ya bol ke. Hinglish bill splitter with voice input and UPI links.",
+  "description": "Bill splitting by photo, text or voice. Item-wise shares, UPI links and QR codes, all in the browser.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,6 +17,7 @@
     "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
+    "jsdom": "^29.1.1",
     "vite": "^6.0.7"
   }
 }

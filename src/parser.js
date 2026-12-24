@@ -3,6 +3,13 @@
 // Price model: on Indian bills the number printed on a line ("2 Paneer Tikka 240")
 // is the LINE TOTAL. Items always store the UNIT price — line total / qty — so
 // itemTotal() = unit price × qty reproduces the printed line exactly.
+//
+// Amounts: "1,000" is read as 1000 everywhere (commas are thousands marks, never a
+// decimal point). Prices, quantities and amounts are never negative — a line or a
+// spoken price with a minus sign is rejected (price unknown, or the line is ignored).
+// The one exception is a discount, which is stored as a negative charge.
+
+import { parseNonNegative } from './amount.js';
 
 const HINDI_NUMS = {
   ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5,
@@ -63,13 +70,6 @@ function titleCase(s) {
   return s.split(' ').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
-function toNum(s) {
-  const n = parseFloat(String(s).replace(/[,₹]/g, ''));
-  return isNaN(n) ? null : n;
-}
-
-const round2 = (n) => Math.round(n * 100) / 100;
-
 const NOISE_RE = /^(welcome|thank\s*you|thanks?|visit again|bill\s*(no|number|#)?|invoice|date|time|table|token|cash\s*memo|receipt|phone|mobile|gstin|fssai|address|ph\.?|tel)[\s:.\-\d]*$/i;
 // lines that carry an actual date or time — "Table 4  Date 21/12/26" — are never items
 const DATE_RE = /\b\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b/;
@@ -78,13 +78,35 @@ const SUBTOTAL_RE = /\bsub[\s-]*tot(al)?\b/i;
 const TOTAL_RE = /^(grand\s*total|total\s*amount|total|kul|amount\s*payable|net\s*total|bill\s*amount|balance\s*due)\b/i;
 const EXTRA_RE = /\b(gst|cgst|sgst|vat|tax|service\s*charge|service|packaging|packing|delivery|tip|discount|round\s*off|roundoff)\b/i;
 
+// a printed or spoken money amount: never negative
+function toMoney(s) {
+  return parseNonNegative(s);
+}
+
+// "-20", "−20", "- 20" — an amount written with a minus sign
+const NEG_AMOUNT_RE = /[-−]\s*\d/;
+
+const round2 = (n) => Math.round(n * 100) / 100;
+const tidy = (n) => round2(n * 1000) / 1000;   // drops float noise from total / qty, keeps clean 3-decimal unit prices
+
 // Parse one line like "2 Paneer Tikka 240", "Paneer Tikka x2 240", "PANEER TIKKA 120.00"
 // The printed number is the line total; the returned price is the UNIT price (total / qty).
 export function parseBillLine(raw) {
   let line = raw.replace(CLEAN_RE, ' ').replace(/\s+/g, ' ').trim();
   if (!line) return null;
+  // a number written with a minus sign is not a valid price ("Thali -5", "-5 Thali"):
+  // keep the item name, leave the price blank. (hindiWordsToDigits must not see the
+  // minus sign, or it would split "-5" into "-" and "5".) A round-off line is
+  // handled as a charge in parseBillText, not here.
+  if ((NEG_AMOUNT_RE.test(line) || /^\s*-\s*\d/.test(line)) && !EXTRA_RE.test(line)) {
+    const cleanName = line.replace(/[-−]\s*\d[\d,]*(\.\d+)?/g, ' ').replace(/\s+/g, ' ').trim();
+    const nameOnly = titleCase(hindiWordsToDigits(cleanName).replace(/\d[\d,]*(\.\d+)?/g, ' ').replace(/[x×@]/gi, ' ').replace(/\s+/g, ' ').trim());
+    if (!nameOnly) return null;
+    const leadQty = cleanName.match(/^(\d{1,2})\s*[x×]?\s+(?=[a-zA-Z\u0900-\u097F])/i) || cleanName.match(/[x×]\s*(\d{1,2})\b/i);
+    return { name: nameOnly, qty: leadQty ? parseInt(leadQty[1], 10) : 1, price: null, conf: 'low' };
+  }
   line = hindiWordsToDigits(line);
-  const nums = (line.match(/\d[\d,]*(\.\d+)?/g) || []).map(toNum).filter(n => n != null);
+  const nums = (line.match(/\d[\d,]*(\.\d+)?/g) || []).map(toMoney).filter(n => n != null);
   if (!nums.length) return { name: titleCase(line), qty: 1, price: null, conf: 'low' };
 
   let qty = 1, unit = null, total = null;
@@ -109,7 +131,7 @@ export function parseBillLine(raw) {
   } else {
     total = nums[nums.length - 1];
   }
-  const price = unit != null ? round2(unit) : (total != null ? round2(total / qty) : null);
+  const price = unit != null ? tidy(unit) : (total != null ? tidy(total / qty) : null);
 
   const namePart = line
     .replace(/\d[\d,]*(\.\d+)?/g, ' ')
@@ -140,76 +162,112 @@ export function parseBillText(text) {
     const norm = line.replace(CLEAN_RE, ' ').trim();
     if (NOISE_RE.test(norm) || DATE_RE.test(norm) || TIME_RE.test(norm)) { ignored.push(line); continue; }
     if (SUBTOTAL_RE.test(norm)) { ignored.push(line); continue; } // "Sub Total" is not an item and not the final total
-    const nums = (norm.match(/\d[\d,]*(\.\d+)?/g) || []).map(toNum).filter(n => n != null);
-    if (TOTAL_RE.test(norm) && nums.length) { billTotal = nums[nums.length - 1]; continue; }
+    const nums = (norm.match(/\d[\d,]*(\.\d+)?/g) || []).map(toMoney).filter(n => n != null);
+    const hasMinus = NEG_AMOUNT_RE.test(norm) && !/^\s*-\s*\d/.test(norm);
+    if (TOTAL_RE.test(norm) && nums.length) {
+      // a bill total printed with a minus sign ("Total -50") is not a valid total
+      if (hasMinus) { ignored.push(line); continue; }
+      billTotal = nums[nums.length - 1]; continue;
+    }
     if (EXTRA_RE.test(norm) && nums.length) {
       let amount = nums[nums.length - 1];
-      const label = titleCase(norm.replace(/\d[\d,]*(\.\d+)?/g, ' ').replace(/%/g, '').trim()) || 'Charges';
-      // discounts always reduce the bill; an explicit minus sign does too ("Round Off -2")
-      if (/\bdiscount\b/i.test(norm) || /[-−]\s*\d/.test(norm)) amount = -Math.abs(amount);
+      const label = titleCase(norm.replace(/\d[\d,]*(\.\d+)?/g, ' ').replace(/%/g, '').replace(/[-−]/g, ' ').replace(/\s+/g, ' ').trim()) || 'Charges';
+      // a discount always reduces the bill; a minus sign is honoured only on a
+      // discount or round-off line — any other charge is never negative
+      const isDiscount = /\bdiscount\b/i.test(norm);
+      if (isDiscount) amount = -Math.abs(amount);
+      else if (hasMinus && /round\s*off|roundoff/i.test(norm)) amount = -Math.abs(amount);
+      // any other charge printed with a minus sign keeps its amount, never goes below ₹0
+      else amount = Math.abs(amount);
       extras.push({ label, amount });
       continue;
     }
     const item = parseBillLine(line);
+    // a line whose price was rejected for being negative ("Thali -5", "-5 Thali") still becomes
+    // an item — with no price — as long as something in it is a name. A line that is only a
+    // negative amount ("-5") is not an item.
     if (item && (item.price != null || /[a-zA-Z\u0900-\u097F]/.test(item.name))) {
-      if (item.price == null && items.length && !/[a-zA-Z]{3,}/.test(norm)) { ignored.push(line); continue; }
+      const rejectedPrice = item.price == null && NEG_AMOUNT_RE.test(line);   // "Thali -5", "-5 Thali"
+      if (rejectedPrice) item.rejectedFrom = line;
+      if (item.price == null && !rejectedPrice && items.length && !/[a-zA-Z]{3,}/.test(norm)) { ignored.push(line); continue; }
       items.push(item);
     } else ignored.push(line);
   }
   // if we found priced lines, price-less lines before the first or after the last
   // priced line are headers/noise (shop name etc.) — not items
+  const isNegativeLine = (it) => it.price == null && NEG_AMOUNT_RE.test(it.rejectedFrom || '');
   if (items.some(it => it.price != null)) {
     let first = items.findIndex(it => it.price != null);
     let last = items.length - 1 - [...items].reverse().findIndex(it => it.price != null);
     const kept = [];
     items.forEach((it, idx) => {
-      if (it.price == null && (idx < first || idx > last)) ignored.push(it.name);
+      // the shop name above / below the priced lines is noise — but a line with a negative
+      // amount ("-5 Thali") stays visible as an item whose price has to be entered by hand
+      if (it.price == null && (idx < first || idx > last) && !isNegativeLine(it)) ignored.push(it.name);
       else kept.push(it);
     });
     items.length = 0;
     items.push(...kept);
   }
-  return { items, billTotal, extras, ignored };
+  // the marker is only used inside this function
+  return { items: items.map(({ rejectedFrom, ...it }) => it), billTotal, extras, ignored };
 }
 
 // Spoken/typed quick add: "2 paneer tikka 240, 3 butter naan 180" -> multiple items.
 // A spoken price is the LINE TOTAL ("2 naan 80" -> two naan for ₹80) and the
 // stored price is the unit price. If the speaker says the number twice after a
 // quantity ("do chai bees bees" -> "2 chai 20 20"), it was the unit price, so
-// the line total is unit × qty.
+// the line total is unit × qty. "1,000" is one thousand. A spoken price with a
+// minus sign ("chai -20") is rejected: the item is kept with no price.
 export function parseSpokenItems(text) {
-  let s = hindiWordsToDigits(String(text));
-  s = s.replace(/\b(rupaye|rupees|rs\.?|inr)\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  const tokens = s.split(' ').filter(Boolean);
+  // Mark every "-20" / "− 20" with a private-use character before comma stripping,
+  // so it can never be glued to the item name or read as a price.
+  const NEG_MARK = '\uE000';
+  let src = ' ' + String(text).replace(/[-−]\s*(?=\d)/g, NEG_MARK + ' ') + ' ';
+  src = src.replace(/\b(rupaye|rupees|rs\.?|inr)\b/gi, ' ');
+  let s = hindiWordsToDigits(src);
+  const tokens = s.split(' ').map(t => t.replace(/^[.,!?]+|[.,!?]+$/g, '')).filter(Boolean);
+
   const items = [];
-  let words = [], pendingQty = null;
+  // minusBefore: the next number follows a minus sign. minusInItem: a minus sign was said since
+  // the last item was finished — it only ever cancels the price of THAT item.
+  let words = [], pendingQty = null, minusBefore = false, minusInItem = false;
   const isNum = (t) => /^\d+(\.\d+)?$/.test(t);
-  for (const t of tokens) {
+  const finishItem = (stated, unit) => {
+    const nm = words.join(' ').replace(/^(aur|and)\s+/i, '').trim();
+    if (nm) items.push({ name: titleCase(nm), qty: pendingQty || 1, _stated: stated, _unit: unit });
+    words = []; pendingQty = null;
+  };
+  for (let k = 0; k < tokens.length; k++) {
+    const t = tokens[k];
+    if (t === NEG_MARK) { minusBefore = true; minusInItem = true; continue; }
     if (isNum(t)) {
-      const n = parseFloat(t);
+      if (minusBefore) { minusBefore = false; continue; }    // the amount after a minus sign is thrown away
+      const n = toMoney(t);
+      if (n == null) continue;
       if (!words.length) {
         const last = items[items.length - 1];
-        if (pendingQty == null && last && last.qty > 1 && last._stated === n) {
+        if (pendingQty == null && last && last.qty > 1 && last._stated === n && !minusInItem) {
           last._unit = n; last._stated = null;   // unit price said twice
+        } else if (minusInItem && last && pendingQty == null && last._stated != null && !words.length) {
+          last._stated = null;                   // "thali 1000 -5": the corrected (negative) price is not trusted
         } else pendingQty = n;
+        minusInItem = false;
         continue;
       }
-      items.push({ name: titleCase(words.join(' ')), qty: pendingQty || 1, _stated: n, _unit: null });
-      words = []; pendingQty = null;
+      finishItem(minusInItem ? null : n, null);   // "chai -20 40": a minus was said, so no price is trusted
+      minusInItem = false;
     } else {
       if (/^(aur|and)$/i.test(t) && words.length === 0) continue;
       words.push(t);
     }
   }
-  if (words.length) {
-    const nm = words.join(' ').replace(/^(aur|and)\s+/i, '');
-    if (nm) items.push({ name: titleCase(nm), qty: pendingQty || 1, _stated: null, _unit: null });
-  }
+  if (words.length) finishItem(null, null);
   return items.map(it => {
     const qty = it.qty || 1;
     let price = null;
-    if (it._unit != null) price = round2(it._unit);
-    else if (it._stated != null) price = round2(it._stated / qty);
+    if (it._unit != null) price = tidy(it._unit);
+    else if (it._stated != null) price = tidy(it._stated / qty);
     const name = it.name.replace(/\b(Aur|And)\b/g, '').replace(/\s+/g, ' ').trim();
     return { name, qty, price, conf: price == null ? 'low' : 'ok' };
   });
@@ -220,35 +278,75 @@ export function parsePeopleCommand(text) {
   let s = hindiWordsToDigits(String(text));
   s = s.replace(/\b(ko|ke|ki|naam|naam:|add|jodo|jod|karo|kar|karna|log|logo|logoan|include|aur|and|&|please|plz|bhi|hai|hain|the|tha|thi|ye|yeh)\b/gi, ' ');
   s = s.replace(/[,;.!]+/g, ' ');
-  return s.split(/\s+/).filter(w => w && /[a-zA-Z\u0900-\u097F]/.test(w) && w.length > 1)
+  return s.split(/\s+/).filter(w => w && !w.includes('\uE000') && /[a-zA-Z\u0900-\u097F]/.test(w) && w.length > 1)
     .map(w => titleCase(w));
 }
 
-// Split command parsing -> intents
+// Split command parsing -> intents.
+// Names and item names are matched as WHOLE WORDS only: "Ram" never matches "Raman",
+// and "raman 400" is Raman's fixed amount even when the bill has "Ram Ladoo".
 export function parseSplitCommand(text, people, items) {
-  const s = hindiWordsToDigits(String(text)).toLowerCase();
-  const findPeople = () => people.filter(p => s.includes(p.name.toLowerCase()) || s.split(/\s+/).includes(p.name.toLowerCase().slice(0, 4))).map(p => p.id);
-  const wantsEqual = /\b(barabar|barabar|equal|equally|same|sab\s*me)\b/.test(s);
-  const ids = findPeople();
+  // "-400" -> "\uE000400": a minus sign in front of an amount is kept so it can be rejected.
+  // Punctuation around words ("ram, 250.") is turned into a space; a dot inside a number stays.
+  // "1,000" is one thousand — the comma goes before words are split, so it is never two amounts.
+  // Punctuation around words ("ram, 250.") is turned into a space; a dot inside a number stays.
+  const raw = String(text)
+    .replace(/[-−]\s*(?=\d)/g, '\uE000')
+    .replace(/(\d),(?=\d)/g, '$1')
+    .replace(/[,;!?]+/g, ' ')
+    .replace(/\.(?!\d)/g, ' ');
+  const s = hindiWordsToDigits(raw).toLowerCase();
+  const tokens = s.split(/\s+/).map(w => w.replace(/^[^\p{L}\p{M}\p{N}\uE000]+|[^\p{L}\p{M}\p{N}\uE000.]+$/gu, '')).filter(Boolean);
+  const tokenSet = new Set(tokens);
+  const plainNums = tokens.filter(t => /^\d+(\.\d+)?$/.test(t));
+  const signedNums = tokens.filter(t => /^\uE000?\d+(\.\d+)?$/.test(t));
 
-  // "<name...> <amount>" -> fixed
-  const amtMatch = s.match(/(\d+(\.\d+)?)/);
-  if (amtMatch && ids.length && !items.some(it => matchItem(s, it))) {
-    return { type: 'fixed', personIds: ids, amount: parseFloat(amtMatch[1]) };
+  // a name matches only when every word of the name is spoken, as a whole word
+  const nameWords = (name) => String(name).toLowerCase().trim().split(/\s+/).filter(Boolean);
+  // an item matches only when every word of its name is spoken, as a whole word (words shorter
+  // than 3 letters, like "of" or "x", are skipped unless they are all there is)
+  const itemWords = (name) => {
+    const all = nameWords(name);
+    const long = all.filter(w => w.length > 2);
+    return long.length ? long : all;
+  };
+  const spokenItems = items.filter(it => {
+    const ws = itemWords(it.name);
+    return ws.length > 0 && ws.every(w => tokenSet.has(w));
+  });
+  // "ram ladoo raman" — "Ram Ladoo" contains the word "ram", so in that command the word
+  // belongs to the item. A person whose EVERY word is inside a spoken item's name is not
+  // matched by those words alone (a longer name like "Ram Kumar" still matches).
+  const wordsInsideItem = new Set(spokenItems.flatMap(it => itemWords(it.name)));
+  const hasName = (p) => {
+    const ws = nameWords(p.name);
+    if (!ws.length || !ws.every(w => tokenSet.has(w))) return false;
+    return !ws.every(w => wordsInsideItem.has(w));
+  };
+  const ids = people.filter(hasName).map(p => p.id);
+
+  const wantsEqual = /\b(barabar|equal|equally|same)\b/.test(s) || /\bsab\s*me(in)?\b/.test(s);
+  const wantsAll = /\b(sab|sabne|sabhi|everyone|all)\b/.test(s);
+
+  // an amount said together with a spoken item is part of that item's name
+  // ("ram ladoo 500") — a fixed amount only exists in a command without an item
+  const matchedItems = signedNums.length ? [] : spokenItems;
+
+  // "<name...> <amount>" -> fixed amount for the people named
+  if (signedNums.length && ids.length && !spokenItems.length) {
+    // "raman -400" — a negative fixed amount is not accepted
+    if (!plainNums.length || /^\uE000/.test(signedNums[0])) return { type: 'unknown' };
+    // "raman 1,000": hindiWordsToDigits removed the comma, the amount itself is 1000
+    const amount = parseNonNegative(plainNums[0].replace(/\D/g, ''));
+    if (amount == null) return { type: 'unknown' };
+    return { type: 'fixed', personIds: ids, amount };
   }
-  // item assignment
-  const matchedItems = items.filter(it => matchItem(s, it));
-  if (matchedItems.length && (ids.length || /\b(sab|sabne|everyone|all)\b/.test(s))) {
-    const target = /\b(sab|sabne|everyone|all)\b/.test(s) ? people.map(p => p.id) : ids;
+  // item assignment: "<item> <name...>" / "<item> sab"
+  if (matchedItems.length && (ids.length || wantsAll)) {
+    const target = wantsAll ? people.map(p => p.id) : ids;
     return { type: 'assign', itemIds: matchedItems.map(it => it.id), personIds: target };
   }
   if (wantsEqual && !ids.length && !matchedItems.length) return { type: 'equal' };
   if (wantsEqual && ids.length) return { type: 'equal' };
-  if (amtMatch && !ids.length) return { type: 'unknown' };
   return { type: 'unknown' };
-}
-
-function matchItem(s, item) {
-  const words = item.name.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-  return words.some(w => s.includes(w));
 }

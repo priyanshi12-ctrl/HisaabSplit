@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>try{if(localStorage.getItem("hs-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
   <title>HisaabSplit — Split any bill by photo, text or voice</title>
   <meta name="description" content="Scan, type or speak any bill. HisaabSplit reads printed bills in English and Hinglish — printed bills work best; check handwritten ones — splits the amount so shares always add up to the total, and sends everyone their UPI payment link. No login. Bills are processed on your device; voice input may use your browser's online speech service." />
   <meta property="og:title" content="HisaabSplit — Split any bill" />
@@ -17,7 +18,6 @@
   <link rel="stylesheet" href="/patch.css" />
 </head>
 <body>
-
 <header class="nav" id="top">
   <a class="brand" href="#top" aria-label="HisaabSplit home">
     <span class="brand-mark" aria-hidden="true">
@@ -29,8 +29,11 @@
     <a href="#kaam">How it works</a>
     <a href="#features">Features</a>
     <a href="#voice">Voice</a>
-    <a class="btn btn-small" href="#app">Open app</a>
   </nav>
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode">
+    <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+    <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2z"/></svg>
+  </button>
 </header>
 
 <main>
@@ -150,7 +153,7 @@
             <button class="link-btn add-charge" id="addChargeBtn">+ add tax / service charge / discount</button>
             <form class="add-item" id="addItemForm">
               <input id="itemName" placeholder="Item name" maxlength="40" />
-              <input id="itemPrice" placeholder="₹" inputmode="decimal" size="5" />
+              <input id="itemPrice" placeholder="₹" inputmode="decimal" size="5" aria-label="item price" />
               <button class="btn btn-small" type="submit">+ add</button>
             </form>
             <div class="receipt-total">
@@ -175,7 +178,7 @@
       <div class="ws-panel" id="panel-2" hidden>
         <h3 class="panel-title">Who's splitting this bill?</h3>
         <form class="people-add" id="personForm">
-          <input id="personName" placeholder="Type a name — Rahul" maxlength="20" autocomplete="off" />
+          <input id="personName" placeholder="Type a name — Rahul, Priya" maxlength="40" autocomplete="off" aria-label="name" />
           <button class="btn btn-small btn-primary" type="submit">+ Add</button>
           <button class="btn btn-small btn-ghost" type="button" id="btnSpeakPeople" aria-label="Speak the names">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
@@ -235,19 +238,26 @@
           </button>
         </div>
 
-        <div class="upi-setup">
-          <label for="upiId">Your UPI ID</label>
+        <div class="upi-setup" id="upiSetup">
+          <label for="upiId">Your UPI ID <small>— optional</small></label>
           <input id="upiId" placeholder="name@okhdfcbank" autocomplete="off" />
-          <span class="upi-note">add it and everyone's personal UPI link is ready</span>
+          <span class="upi-note">the UPI ID of whoever receives the money. It is used for a person only when it is the same ID as that person’s own UPI ID (entered under “Who paid?” below) — never for anybody else. The box is no longer needed once you have entered what each person paid.</span>
         </div>
+
+        <p style="white-space:pre-line" class="who-note" id="whoNote" hidden></p>
 
         <div class="result-cards" id="resultCards"></div>
 
-        <div class="settle-wrap" id="settleWrap" hidden>
-          <h4 class="settle-title">Who owes whom</h4>
-          <p class="hint">Enter what each person already paid — several payers are fine. Add a UPI ID for anyone who should receive money, and the fewest payments to settle appear below.</p>
-          <div class="who-paid" id="whoPaid"></div>
+        <div class="settle-wrap result-settle" id="resultSettle" hidden>
+          <h4 class="settle-title">Settle up</h4>
+          <p class="settle-summary" id="settleSummary"></p>
           <div class="settle-list" id="settleList"></div>
+        </div>
+
+        <div class="settle-wrap" id="settleWrap" hidden>
+          <h4 class="settle-title">Who paid?</h4>
+          <p class="hint">Enter what each person actually paid — several payers are fine. The amounts paid must add up to the bill total; until they do, settlement stays blocked. Once they match, only the payments needed to square everyone up are shown above. Each pay link uses the own UPI ID of the person who receives that payment, entered here — never somebody else’s. The UPI ID you enter for a person here is used for that person only.</p>
+          <div class="who-paid" id="whoPaid"></div>
         </div>
 
         <div class="ws-nav">
@@ -357,7 +367,6 @@
       <p>Bill splitting by photo, text or voice. Free to use, no login.</p>
     </div>
     <div class="footer-links">
-      <a href="#app">Open app</a>
       <a href="#kaam">How it works</a>
       <a href="#samples">Samples</a>
     </div>
@@ -368,6 +377,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>setTimeout(function(){if(!window.__hs){var m=document.querySelector("main");if(m)m.querySelectorAll(".reveal").forEach(function(el){el.classList.add("in")});}},2500);</script>
 
+<script src="/theme.js" defer></script>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

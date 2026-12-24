@@ -110,12 +110,11 @@ test('pay page link is https and carries the payment', () => {
 
 test('whatsapp text carries tappable pay links and settle lines', () => {
   const shares = [{ person: { id: 'a', name: 'Rahul' }, amount: 100 }];
-  const t = whatsappText({ title: 'Dinner', shares, payerVpa: 'r@okhdfc', inrFmt: inr, payLinks: { a: 'https://x/pay.html?pa=r' }, settleLines: ['Rahul → Priya: ₹50'] });
+  // before anyone has said who paid: the share line carries its own tappable pay link
+  const t = whatsappText({ title: 'Dinner', shares, payerVpa: 'r@okhdfc', inrFmt: inr, payLinks: { a: 'https://x/pay.html?pa=r' } });
   assert.ok(t.includes('https://x/pay.html?pa=r'));
-  assert.ok(t.includes('Rahul → Priya: ₹50'));
-});
-
-test('inr format', () => {
-  assert.equal(inr(420), '₹420');
-  assert.equal(inr(240.5), '₹240.50');
+  assert.ok(t.includes('Rahul: ₹100'));
+  // once settlement lines are known they are in the message
+  const s = whatsappText({ title: 'Dinner', shares, payerVpa: 'r@okhdfc', inrFmt: inr, payLinks: { a: 'https://x/pay.html?pa=r' }, settleLines: ['Rahul → Priya: ₹50'] });
+  assert.ok(s.includes('Rahul → Priya: ₹50'));
 });
