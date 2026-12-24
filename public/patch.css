@@ -1,0 +1,116 @@
+/* HisaabSplit — additions: editable charges, bill total, who-owes-whom settlement, hero fine print */
+
+.hero-fine {
+  margin-top: 14px;
+  font-size: .82rem;
+  line-height: 1.5;
+  color: var(--ink-soft, #b9b5a1);
+  opacity: .85;
+  max-width: 46ch;
+}
+
+.hint.small { font-size: .85rem; }
+
+/* editable charges inside the receipt */
+.extras-list { list-style: none; margin: 6px 0 2px; padding: 0; }
+.extra-row {
+  display: grid;
+  grid-template-columns: 1fr 84px 30px;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+}
+.extra-row input {
+  background: var(--paper-2, #12130d);
+  border: 1px dashed var(--line-2, #3a3b29);
+  border-radius: 8px;
+  color: var(--ink-soft, #b9b5a1);
+  padding: 6px 8px;
+  font: inherit;
+  font-size: .9rem;
+  min-width: 0;
+}
+.extra-row .del {
+  background: none; border: none; color: var(--ink-soft, #b9b5a1);
+  cursor: pointer; font-size: .85rem; padding: 4px;
+}
+.extra-row .del:hover { color: #e07b5a; }
+.add-charge {
+  background: none; border: none; cursor: pointer;
+  color: var(--olive, #b7bd3a);
+  font: inherit; font-size: .85rem; padding: 2px 0 6px;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+
+/* printed bill total row */
+.bill-total-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-top: 8px; font-size: .9rem;
+  color: var(--ink-soft, #b9b5a1);
+}
+.bill-total-row input {
+  background: var(--paper-2, #12130d);
+  border: 1px solid var(--line-2, #3a3b29);
+  border-radius: 8px;
+  color: var(--ink, #f1efe4);
+  padding: 6px 10px; font: inherit; width: 120px; text-align: right;
+}
+
+/* who owes whom */
+.settle-wrap {
+  margin-top: 22px;
+  border: 1px solid var(--line, #2a2b1e);
+  border-radius: 14px;
+  padding: 18px;
+  background: var(--card, #15160e);
+}
+.settle-title {
+  font-family: 'Bricolage Grotesque', inherit;
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+.who-paid { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.paid-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 100px auto minmax(120px, 1.2fr);
+  gap: 8px; align-items: center;
+}
+.paid-who { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
+.paid-who .avatar {
+  width: 26px; height: 26px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #14130a; font-weight: 700; font-size: .8rem; flex: none;
+}
+.paid-row input {
+  background: var(--paper-2, #12130d);
+  border: 1px solid var(--line-2, #3a3b29);
+  border-radius: 8px;
+  color: var(--ink, #f1efe4);
+  padding: 7px 9px; font: inherit; font-size: .9rem; min-width: 0; width: 100%;
+}
+.paid-full {
+  font-size: .78rem; white-space: nowrap;
+  border: 1px solid var(--line-2, #3a3b29);
+  background: none; color: var(--olive, #b7bd3a);
+  border-radius: 999px; padding: 5px 10px; cursor: pointer;
+}
+.paid-full:hover { border-color: var(--olive, #b7bd3a); }
+
+.settle-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.settle-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px;
+  border: 1px dashed var(--line-2, #3a3b29);
+  border-radius: 12px; padding: 10px 12px;
+}
+.settle-text { font-size: .95rem; }
+.settle-amt { color: var(--brass, #e7b72e); }
+.settle-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.settle-row .qr-box { flex-basis: 100%; text-align: center; }
+.settle-done { color: var(--olive, #b7bd3a); font-weight: 600; }
+
+@media (max-width: 640px) {
+  .paid-row { grid-template-columns: 1fr 1fr; }
+  .paid-who { grid-column: 1 / -1; }
+  .settle-row { flex-direction: column; align-items: flex-start; }
+}

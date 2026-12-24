@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pay — HisaabSplit</title>
+<meta name="robots" content="noindex" />
+<style>
+  body { font-family: system-ui, 'Mukta', sans-serif; background: #0b0c08; color: #f1efe4; display: flex; min-height: 100vh; align-items: center; justify-content: center; margin: 0; padding: 20px; box-sizing: border-box; }
+  .card { background: #15160e; border: 1px solid #2a2b1e; border-radius: 16px; padding: 28px 24px; max-width: 380px; width: 100%; text-align: center; }
+  .brand { font-weight: 800; font-size: 1.05rem; margin-bottom: 18px; }
+  .brand b { color: #e7b72e; }
+  .amt { font-size: 2.6rem; font-weight: 800; color: #e7b72e; line-height: 1.1; }
+  .to { color: #b9b5a1; margin: 8px 0 2px; font-size: 1.05rem; }
+  .vpa { color: #8f8b78; font-size: .9rem; margin: 0 0 20px; word-break: break-all; }
+  .btn { display: block; background: #e7b72e; color: #14130a; font-weight: 700; padding: 14px; border-radius: 12px; text-decoration: none; margin-bottom: 16px; font-size: 1.05rem; }
+  .qr img { border-radius: 8px; background: #fff; padding: 6px; }
+  .note { color: #8f8b78; font-size: .85rem; margin-top: 16px; line-height: 1.5; }
+  .err { color: #e08e8e; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">Hisaab<b>Split</b></div>
+    <div id="app"><p class="note">Loading payment…</p></div>
+  </div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var pa = q.get('pa') || '';
+  var pn = q.get('pn') || '';
+  var am = q.get('am') || '';
+  var tn = q.get('tn') || 'Bill split';
+  var el = document.getElementById('app');
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  if (!/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(pa) || isNaN(parseFloat(am)) || parseFloat(am) < 0) {
+    el.innerHTML = '<p class="err">This payment link is incomplete or invalid.</p><p class="note">Ask the sender to share the link again.</p>';
+    return;
+  }
+  var amt = (Math.round(parseFloat(am) * 100) / 100).toFixed(2);
+  var upi = 'upi://pay?' + new URLSearchParams({ pa: pa, pn: pn || 'HisaabSplit', am: amt, cu: 'INR', tn: tn.slice(0, 60) }).toString();
+  el.innerHTML =
+    '<div class="amt">₹' + amt + '</div>' +
+    '<p class="to">to ' + (pn ? esc(pn) : '—') + '</p>' +
+    '<p class="vpa">' + esc(pa) + '</p>' +
+    '<a class="btn" href="' + esc(upi) + '">Pay with UPI</a>' +
+    '<div class="qr" id="qr"></div>' +
+    '<p class="note">Open this page on your phone to pay via GPay, PhonePe, Paytm or any UPI app. Powered by HisaabSplit.</p>';
+  import('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm')
+    .then(function (m) { var lib = (m.default && m.default.toDataURL) ? m.default : m; return lib.toDataURL(upi, { margin: 1, width: 200 }); })
+    .then(function (u) { document.getElementById('qr').innerHTML = '<img src="' + u + '" alt="UPI QR code" width="200" height="200" />'; })
+    .catch(function () {});
+})();
+</script>
+</body>
+</html>

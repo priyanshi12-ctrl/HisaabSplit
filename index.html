@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HisaabSplit — Split any bill by photo, text or voice</title>
+  <meta name="description" content="Scan, type or speak any bill. HisaabSplit reads printed bills in English and Hinglish — printed bills work best; check handwritten ones — splits the amount so shares always add up to the total, and sends everyone their UPI payment link. No login. Bills are processed on your device; voice input may use your browser's online speech service." />
+  <meta property="og:title" content="HisaabSplit — Split any bill" />
+  <meta property="og:description" content="Photo, text or voice — read the bill, split it, send everyone their UPI link." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22HisaabSplit%22%2C%22short_name%22%3A%22HisaabSplit%22%2C%22description%22%3A%22Split%20any%20bill%20by%20photo%2C%20text%20or%20voice.%20Hinglish%20bill%20splitter%20with%20UPI%20links.%22%2C%22start_url%22%3A%22%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230b0c08%22%2C%22theme_color%22%3A%22%23e7b72e%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22%2Ffavicon.svg%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%2C%22purpose%22%3A%22any%22%7D%5D%7D" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Mukta:wght@400;500;600;700&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/patch.css" />
+</head>
+<body>
+
+<header class="nav" id="top">
+  <a class="brand" href="#top" aria-label="HisaabSplit home">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-2.3-1.6L14.4 21l-2.4-1.6L9.6 21l-2.3-1.6L5 21z"/><path d="M9 8h6M9 12h6"/><path d="M12 6v12" stroke-dasharray="2.2 2.6"/></svg>
+    </span>
+    <span class="brand-name">Hisaab<b>Split</b></span>
+  </a>
+  <nav class="nav-links">
+    <a href="#kaam">How it works</a>
+    <a href="#features">Features</a>
+    <a href="#voice">Voice</a>
+    <a class="btn btn-small" href="#app">Open app</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-copy reveal">
+      <p class="badge">Free · no login · runs in your browser</p>
+      <h1>Split any bill.<br /><em class="hi-word">Photo, text or voice.</em></h1>
+      <p class="sub">Snap a photo, paste the text, or speak — HisaabSplit reads the bill, works out everyone's exact share, and sends each person their UPI payment request.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#app">Split a bill now</a>
+        <a class="btn btn-ghost" href="#samples">Try a sample bill</a>
+      </div>
+      <ul class="hero-points">
+        <li>Hinglish voice input</li>
+        <li>Printed bills work best</li>
+        <li>UPI link + QR code</li>
+        <li>Spoken summary in Hindi</li>
+      </ul>
+      <p class="hero-fine">No login. Bills are processed on your device; voice input may use your browser's online speech service. Manual entry and splitting work offline; voice may need internet.</p>
+    </div>
+
+    <div class="hero-demo reveal" id="heroDemo">
+      <div class="demo-card">
+        <div class="demo-head">
+          <span class="demo-dot"></span><span class="demo-dot"></span><span class="demo-dot"></span>
+          <span class="demo-title">live demo — speak or tap a sample</span>
+        </div>
+        <div class="demo-body">
+          <button class="mic-orb" id="heroMic" aria-label="Speak your bill items">
+            <svg class="ic-mic" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+            <span class="orb-ring"></span>
+          </button>
+          <p class="demo-status" id="heroStatus">Tap the mic and speak, or tap a sample below</p>
+          <div class="demo-chips">
+            <button class="chip say" data-say="2 paneer tikka 240, 3 butter naan 180">“2 paneer tikka 240, 3 butter naan 180”</button>
+            <button class="chip say" data-say="do chai bees bees, bun maska chalis">“do chai bees bees, bun maska chalis”</button>
+          </div>
+          <div class="mini-receipt" id="heroReceipt" hidden>
+            <div class="mini-receipt-head">HISAAB <span id="heroTime"></span></div>
+            <ul id="heroItems"></ul>
+            <div class="mini-receipt-total">Total <b id="heroTotal">₹0</b></div>
+            <div class="perf" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <section class="section app-section" id="app">
+    <div class="section-head reveal">
+      <p class="kicker">The actual tool</p>
+      <h2>Split a bill — right here</h2>
+      <p class="section-sub">No login, no signup. Everything runs in your browser.</p>
+    </div>
+
+    <div class="workspace reveal" id="workspace">
+      <div class="ws-steps" role="tablist" aria-label="Split steps">
+        <button class="ws-step active" data-step="1" role="tab"><span>1</span> Bill</button>
+        <button class="ws-step" data-step="2" role="tab"><span>2</span> People</button>
+        <button class="ws-step" data-step="3" role="tab"><span>3</span> Split</button>
+        <button class="ws-step" data-step="4" role="tab"><span>4</span> Summary</button>
+      </div>
+
+      <!-- STEP 1 : BILL -->
+      <div class="ws-panel" id="panel-1">
+        <div class="bill-tools">
+          <button class="tool-btn" id="btnPhoto">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>
+            <span>Snap a photo</span><small>printed bills work best</small>
+          </button>
+          <button class="tool-btn" id="btnSpeakItems">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+            <span>Speak the items</span><small>Hinglish works</small>
+          </button>
+          <button class="tool-btn" id="btnType">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>
+            <span>Type or paste</span><small>SMS, bill, anything</small>
+          </button>
+          <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
+        </div>
+
+        <div class="voice-live" id="voiceLive" hidden>
+          <span class="pulse-dot"></span> Listening… speak now
+          <button class="link-btn" id="voiceStop">stop</button>
+        </div>
+
+        <div class="paste-box" id="pasteBox" hidden>
+          <textarea id="billText" rows="5" placeholder="Paste the bill lines here, or type like:&#10;2 paneer tikka 240&#10;3 butter naan 180&#10;gst 5% 21&#10;total 441"></textarea>
+          <div class="paste-actions">
+            <button class="btn btn-primary btn-small" id="btnParseText">Read it</button>
+            <button class="btn btn-ghost btn-small" id="btnPasteSample">Fill a sample</button>
+          </div>
+        </div>
+
+        <p class="ocr-status" id="ocrStatus" hidden></p>
+
+        <div class="sample-row" id="sampleRow">
+          <span class="sample-label">No bill handy? Try one:</span>
+          <button class="chip sample-bill" data-sample="restaurant">Hotel Annapurna</button>
+          <button class="chip sample-bill" data-sample="chai">Gupta Chai Stall</button>
+          <button class="chip sample-bill" data-sample="goa">Goa trip bill</button>
+        </div>
+
+        <div class="receipt-wrap">
+          <div class="receipt" id="itemReceipt">
+            <div class="receipt-head">
+              <input id="billTitle" class="bill-title" value="Bill" maxlength="40" aria-label="Bill name" />
+              <span class="receipt-date" id="receiptDate"></span>
+            </div>
+            <ul class="item-list" id="itemList">
+              <li class="empty-state">No items yet. Add the bill above — photo, voice or text.</li>
+            </ul>
+            <ul class="extras-list" id="extrasList"></ul>
+            <button class="link-btn add-charge" id="addChargeBtn">+ add tax / service charge / discount</button>
+            <form class="add-item" id="addItemForm">
+              <input id="itemName" placeholder="Item name" maxlength="40" />
+              <input id="itemPrice" placeholder="₹" inputmode="decimal" size="5" />
+              <button class="btn btn-small" type="submit">+ add</button>
+            </form>
+            <div class="receipt-total">
+              <span>Items total</span><b id="itemsSum">₹0</b>
+            </div>
+            <div class="bill-total-row">
+              <label for="billTotalInput">Printed bill total</label>
+              <input id="billTotalInput" inputmode="decimal" placeholder="₹ optional" aria-label="printed bill total" />
+            </div>
+            <p class="mismatch" id="mismatchNote" hidden></p>
+          </div>
+          <p class="handwritten-note">Handwritten bill didn't scan? No problem — printed bills work best; check handwritten ones by <b>speaking them</b> or fixing the lines by hand. Every line is editable.</p>
+        </div>
+
+        <div class="ws-nav">
+          <span></span>
+          <button class="btn btn-primary" id="toStep2">Next: who was there?</button>
+        </div>
+      </div>
+
+      <!-- STEP 2 : PEOPLE -->
+      <div class="ws-panel" id="panel-2" hidden>
+        <h3 class="panel-title">Who's splitting this bill?</h3>
+        <form class="people-add" id="personForm">
+          <input id="personName" placeholder="Type a name — Rahul" maxlength="20" autocomplete="off" />
+          <button class="btn btn-small btn-primary" type="submit">+ Add</button>
+          <button class="btn btn-small btn-ghost" type="button" id="btnSpeakPeople" aria-label="Speak the names">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+            Speak names
+          </button>
+        </form>
+        <p class="hint">You can say several names at once — “Rahul, Priya aur Aman ko add karo”</p>
+        <div class="people-chips" id="peopleChips"></div>
+        <div class="ws-nav">
+          <button class="btn btn-ghost" data-goto="1">Back</button>
+          <button class="btn btn-primary" id="toStep3">Next: the split</button>
+        </div>
+      </div>
+
+      <!-- STEP 3 : SPLIT -->
+      <div class="ws-panel" id="panel-3" hidden>
+        <h3 class="panel-title">How should it be split?</h3>
+        <div class="seg" id="splitModes" role="tablist">
+          <button class="seg-btn active" data-mode="equal">Equally</button>
+          <button class="seg-btn" data-mode="items">By item</button>
+          <button class="seg-btn" data-mode="fixed">Fixed amounts</button>
+        </div>
+
+        <div class="voice-cmd">
+          <button class="mic-mini" id="btnSpeakSplit" aria-label="Speak the split">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+          </button>
+          <input id="splitCmd" placeholder="Type or speak a command — “paneer Rahul aur Priya”" />
+          <button class="btn btn-small" id="btnRunCmd">Run</button>
+        </div>
+        <div class="cmd-chips">
+          <button class="chip cmd" data-cmd="sab barabar">“sab barabar”</button>
+          <button class="chip cmd" data-cmd="paneer Rahul aur Priya">“paneer Rahul aur Priya”</button>
+          <button class="chip cmd" data-cmd="Rahul 400 baaki barabar">“Rahul 400 baaki barabar”</button>
+        </div>
+
+        <div id="splitArea"></div>
+
+        <div class="live-preview" id="livePreview"></div>
+
+        <div class="ws-nav">
+          <button class="btn btn-ghost" data-goto="2">Back</button>
+          <button class="btn btn-primary" id="toStep4">Next: summary</button>
+        </div>
+      </div>
+
+      <!-- STEP 4 : RESULT -->
+      <div class="ws-panel" id="panel-4" hidden>
+        <div class="result-top">
+          <div>
+            <h3 class="panel-title" id="resultTitle">Your split is ready</h3>
+            <p class="result-meta" id="resultMeta"></p>
+          </div>
+          <button class="btn btn-ghost btn-small" id="btnSpeakResult">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg>
+            Listen in Hindi
+          </button>
+        </div>
+
+        <div class="upi-setup">
+          <label for="upiId">Your UPI ID</label>
+          <input id="upiId" placeholder="name@okhdfcbank" autocomplete="off" />
+          <span class="upi-note">add it and everyone's personal UPI link is ready</span>
+        </div>
+
+        <div class="result-cards" id="resultCards"></div>
+
+        <div class="settle-wrap" id="settleWrap" hidden>
+          <h4 class="settle-title">Who owes whom</h4>
+          <p class="hint">Enter what each person already paid — several payers are fine. Add a UPI ID for anyone who should receive money, and the fewest payments to settle appear below.</p>
+          <div class="who-paid" id="whoPaid"></div>
+          <div class="settle-list" id="settleList"></div>
+        </div>
+
+        <div class="ws-nav">
+          <button class="btn btn-ghost" data-goto="3">Back</button>
+          <button class="btn btn-primary" id="btnNew">Start a new bill</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SAMPLE BILLS -->
+  <section class="section" id="samples">
+    <div class="section-head reveal">
+      <p class="kicker">Just looking? One tap</p>
+      <h2>See it without a bill</h2>
+      <p class="section-sub">Three realistic bills — one tap opens the app fully filled in.</p>
+    </div>
+    <div class="sample-cards">
+      <button class="sample-card reveal" data-sample="restaurant">
+        <span class="sc-tag">Restaurant</span>
+        <b>Hotel Annapurna</b>
+        <p>Printed bill — paneer, naan, dal, with GST. Try the equal split.</p>
+        <span class="sc-go">Open →</span>
+      </button>
+      <button class="sample-card reveal" data-sample="chai">
+        <span class="sc-tag">Handwritten-style</span>
+        <b>Gupta Chai Stall</b>
+        <p>A short bill written in Hinglish — chai, bun maska, maggi. Fix it by voice.</p>
+        <span class="sc-go">Open →</span>
+      </button>
+      <button class="sample-card reveal" data-sample="goa">
+        <span class="sc-tag">Trip</span>
+        <b>Goa trip — Britto's</b>
+        <p>A bigger bill with service charge. Try splitting by item.</p>
+        <span class="sc-go">Open →</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- VOICE -->
+  <section class="section voice-section" id="voice">
+    <div class="section-head reveal">
+      <p class="kicker">Just say it</p>
+      <h2>A split that listens</h2>
+      <p class="section-sub">You can say all of this — in Hindi, Hinglish or English. These commands work inside the app.</p>
+    </div>
+    <div class="voice-table reveal">
+      <div class="vrow vhead"><span>You say</span><span>HisaabSplit understands</span></div>
+      <div class="vrow"><span>“do paneer tikka do sau chalis”</span><span>Paneer Tikka × 2 — ₹240</span></div>
+      <div class="vrow"><span>“Rahul, Priya aur Aman ko add karo”</span><span>Three people added</span></div>
+      <div class="vrow"><span>“sab barabar”</span><span>Equal split — instantly</span></div>
+      <div class="vrow"><span>“Rahul 400 baaki barabar”</span><span>Rahul pays ₹400, the rest is split equally</span></div>
+      <div class="vrow"><span>“naan sab mein barabar”</span><span>Naan is shared by everyone</span></div>
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section class="section" id="kaam">
+    <div class="section-head reveal">
+      <p class="kicker">Three steps, one minute</p>
+      <h2>How it works</h2>
+    </div>
+    <div class="steps">
+      <article class="step reveal">
+        <span class="step-num">1</span>
+        <div class="step-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></div>
+        <h3>Add the bill</h3>
+        <p>Photograph it, paste the text, or tap the mic and speak — “2 paneer tikka 240”. HisaabSplit turns every line into an editable item. Printed bills work best; check handwritten ones.</p>
+      </article>
+      <article class="step reveal">
+        <span class="step-num">2</span>
+        <div class="step-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6S14 16 14.6 19"/><path d="M16 5.5a3 3 0 0 1 0 5.6M17.5 14.7c1.9.6 3 2 3.4 4.3"/></svg></div>
+        <h3>Add the people</h3>
+        <p>Type or speak the names — “Rahul, Priya aur Aman”. Then choose: split equally, by item, or set a fixed amount for someone.</p>
+      </article>
+      <article class="step reveal">
+        <span class="step-num">3</span>
+        <div class="step-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13h5l-1 8 8-10h-5z"/></svg></div>
+        <h3>Send the request</h3>
+        <p>Everyone's share, a tappable pay link and QR code. Share on WhatsApp, see who owes whom, or listen to the full summary.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div class="section-head reveal">
+      <p class="kicker">Why it's different</p>
+      <h2>Small things that make splitting easy</h2>
+    </div>
+    <div class="features">
+      <article class="feat reveal"><div class="feat-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></div><h3>Hinglish voice input</h3><p>Say “do chai bees bees” and the line appears. Add people and describe the split by speaking, too.</p></article>
+      <article class="feat reveal"><div class="feat-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></div><h3>Photo of the bill</h3><p>Snap the bill — built-in OCR reads it. Printed bills work best; check handwritten ones. Every line is editable, including tax and service charge.</p></article>
+      <article class="feat reveal"><div class="feat-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 4h7v7h-7zM4 13h7v7H4z"/></svg></div><h3>Exact to the paisa</h3><p>Equally, by item (who had what, shared items included), or fixed amounts — shares always add up to the bill total, rounding included.</p></article>
+      <article class="feat reveal"><div class="feat-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg></div><h3>UPI link + QR</h3><p>Everyone gets a prefilled payment link and QR code. Shared links open a pay page with a UPI button — tappable in WhatsApp.</p></article>
+      <article class="feat reveal"><div class="feat-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg></div><h3>Who owes whom</h3><p>One person paid, or three? Enter who paid what and see the fewest payments that clear every balance, each to the receiver's UPI ID.</p></article>
+      <article class="feat reveal"><div class="feat-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><h3>No login, on your device</h3><p>No login. Bills are processed on your device; voice input may use your browser's online speech service. Manual entry and splitting work offline; voice may need internet.</p></article>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <span class="brand-name">Hisaab<b>Split</b></span>
+      <p>Bill splitting by photo, text or voice. Free to use, no login.</p>
+    </div>
+    <div class="footer-links">
+      <a href="#app">Open app</a>
+      <a href="#kaam">How it works</a>
+      <a href="#samples">Samples</a>
+    </div>
+  </div>
+  <p class="footer-fine">No login. Bills are processed on your device; voice input may use your browser's online speech service. Manual entry and splitting work offline; voice may need internet. For voice input, Chrome or Edge works best.</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>setTimeout(function(){if(!window.__hs){var m=document.querySelector("main");if(m)m.querySelectorAll(".reveal").forEach(function(el){el.classList.add("in")});}},2500);</script>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
