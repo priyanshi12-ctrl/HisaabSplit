@@ -27,7 +27,7 @@ export async function bootApp(store = new Map(), { saved } = {}) {
   global.window = window;
   global.document = document;
   global.location = window.location;
-  global.navigator = window.navigator;
+  Object.defineProperty(global, 'navigator', { value: window.navigator, configurable: true, writable: true });
   global.localStorage = window.localStorage;
   global.sessionStorage = window.sessionStorage;
   global.IntersectionObserver = window.IntersectionObserver;
