@@ -578,7 +578,8 @@ function showScanReview() {
     <p class="ocr-msg">${escapeHtml(r.message)}</p>
     <ul class="ocr-lines"></ul>
     <ul class="ocr-charges"></ul>
-    <p class="ocr-sum">${r.count} ${r.count === 1 ? 'line' : 'lines'} · items ${inr(r.itemsSum)}${r.charges.length ? ` · charges ${inr(r.chargesSum)}` : ''} · together ${inr(r.sum)}${r.total == null ? '' : ` · printed total ${inr(r.total)}`}</p>`;
+    <p class="ocr-sum">${r.count} ${r.count === 1 ? 'line' : 'lines'} · items ${inr(r.itemsSum)}${r.charges.length ? ` · charges ${inr(r.chargesSum)}` : ''} · together ${inr(r.sum)}${r.total == null ? '' : ` · printed total ${inr(r.total)}`}</p>
+    <p class="ocr-foot"><button type="button" class="btn btn-ghost btn-small" id="btnNewFromScan">Start new bill</button></p>`;
 
   const ul = box.querySelector('.ocr-lines');
   r.rows.forEach(row => {
@@ -656,6 +657,7 @@ function showScanReview() {
     });
     cl.appendChild(li);
   });
+  armable(box.querySelector('#btnNewFromScan'), 'Start new bill', startNewBill);
 }
 
 $('#toStep2').addEventListener('click', () => {
@@ -1446,14 +1448,22 @@ function startNewBill() {
   toast('New bill ready');
 }
 $('#btnNew').addEventListener('click', startNewBill);
-// the Bill card button asks twice, so one stray tap cannot wipe the bill
-let armed = null;
-$('#btnNewBillTop').addEventListener('click', (e) => {
-  const b = e.currentTarget;
-  const reset = () => { clearTimeout(armed); armed = null; b.textContent = 'New bill'; };
-  if (!armed && S.items.length) { b.textContent = 'Tap again to clear'; armed = setTimeout(reset, 3000); return; }
-  reset(); startNewBill();
-});
+
+// A button that wipes a bill asks twice: one stray tap cannot lose a bill someone just scanned and
+// corrected. The second tap is what does it, and the button forgets it was armed after 3 s.
+function armable(button, label, action) {
+  if (!button) return;
+  let timer = null;
+  const reset = () => { clearTimeout(timer); timer = null; button.textContent = label; };
+  button.addEventListener('click', () => {
+    if (!timer && S.items.length) { button.textContent = 'Tap again to clear'; timer = setTimeout(reset, 3000); return; }
+    reset();
+    action();
+  });
+  reset();
+}
+armable($('#btnNewBillTop'), 'New bill', startNewBill);
+// the review's own "Start new bill" is wired every time the review is rendered
 
 // ---------- init ----------
 function init() {

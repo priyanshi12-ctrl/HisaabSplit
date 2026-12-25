@@ -167,7 +167,7 @@ export function parseBillLine(raw, cols) {
   }
   line = hindiWordsToDigits(line);
   const nums = (line.match(/\d[\d,]*(\.\d+)?/g) || []).map(toMoney).filter(n => n != null);
-  if (!nums.length) return { name: titleCase(line), qty: 1, price: null, conf: 'low' };
+  if (!nums.length) return { name: titleCase(dropOcrTail(line)) || titleCase(line), qty: 1, price: null, conf: 'low' };
 
   let qty = 1, unit = null, total = null, mismatch = false, byColumn = false;
 
@@ -257,15 +257,34 @@ export function parseBillLine(raw, cols) {
   }
   const price = unit != null ? tidy(unit) : (total != null ? tidy(total / qty) : null);
 
-  const namePart = line
+  const namePart = dropOcrTail(line
     .replace(/\d[\d,]*(\.\d+)?/g, ' ')
     .replace(/[x×@]/gi, ' ')
     .replace(/\b(rs\.?|inr|rupees|rupaye|\/-)\b/gi, ' ')
-    .replace(/\s+/g, ' ').trim();
+    .replace(/\s+/g, ' ').trim());
   if (!namePart) return null;
   const out = { name: titleCase(namePart), qty, price, conf: price == null || mismatch ? 'low' : 'ok' };
   if (mismatch) out.flag = 'price × qty ≠ line total';
   return out;
+}
+
+// OCR leaves crumbs after a name: "Panner masala 180 o1L x180" reads the name as "Panner Masala
+// O L", "Butter Naan %50" as "Butter Naan %". A line of single letters and stray symbols at the
+// end of a name is that crumb, never a word of the dish, so it is dropped — the middle of a name
+// is never touched.
+function dropOcrTail(name) {
+  let s = String(name).trim();
+  // repeat: a crumb can be several tokens long ("o1L", "O L", "%")
+  for (let i = 0; i < 6; i++) {
+    const next = s
+      .replace(/[^\p{L}\p{M}\s]+$/u, '')                       // trailing symbols: % & ₹ . , :
+      .replace(/\s+[a-zA-Z](?![a-zA-Z])$/u, '')                  // a single trailing letter
+      .replace(/\s+[a-zA-Z][^\p{L}\p{M}]+$/u, '')               // a letter followed by crumbs
+      .trim();
+    if (next === s) break;
+    s = next;
+  }
+  return s;
 }
 
 // A "name price qty total" row as OCR reads it: ₹ turns into %, X, & or a leading 2,

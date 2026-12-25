@@ -60,3 +60,22 @@ test('new bill: the bill on screen and its saved UPI IDs, cleared and kept respe
   assert.equal(app.$('#billText').value, '');
   assert.deepEqual(app.errors, []);
 });
+
+test('new bill: the reading review has its own "Start new bill", and it asks twice too', async () => {
+  const app = await bootApp(new Map());
+  app.window.__hsPhoto.setDeviceReader(async () => 'Item Price\nPanner Masala 180 1 180\nButter Naan 50 3 150\nTotal 330');
+  await app.window.__hsPhoto.read(new Blob([new Uint8Array(4000)], { type: 'image/jpeg' }), null, null);
+  assert.equal(app.$$('#ocrReview .ocr-line').length, 2);
+
+  const inReview = app.$('#btnNewFromScan');
+  assert.ok(inReview, 'the review carries a Start new bill button');
+  assert.equal(inReview.textContent.trim(), 'Start new bill');
+  inReview.click();
+  assert.equal(inReview.textContent.trim(), 'Tap again to clear');
+  assert.equal(app.saved().items.length, 2, 'one tap clears nothing');
+  inReview.click();
+  assert.equal(app.saved().items.length, 0);
+  assert.equal(app.$('#ocrReview').hidden, true, 'the review goes with the bill');
+  assert.match(app.toast(), /New bill ready/);
+  assert.deepEqual(app.errors, []);
+});

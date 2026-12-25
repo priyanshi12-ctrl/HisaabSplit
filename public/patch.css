@@ -354,3 +354,7 @@ body.cropping { overflow: hidden; }
 .receipt-head .receipt-date { flex: 0 0 auto; }
 .receipt-head #btnNewBillTop { flex: 0 0 auto; align-self: center; padding: 8px 14px; font-size: .85rem; line-height: 1.2; white-space: nowrap; border-radius: 999px; }
 .receipt-head #btnNewBillTop:focus-visible { outline: 2px solid var(--brass, #e7b72e); outline-offset: 2px; }
+
+/* the reading review carries its own way out: a wrong scan is one button from a clean bill */
+.ocr-foot { display: flex; justify-content: flex-end; margin: 12px 0 0; }
+.ocr-foot .btn { padding: 8px 14px; font-size: .85rem; white-space: nowrap; }
