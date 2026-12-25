@@ -124,7 +124,8 @@ export function isItemHeaderLine(norm) {
   if (!words.length || words.length > 9) return false;
   const nameCol = words.some(w => ['item', 'items', 'description', 'particulars', 'product', 'menu', 'name'].includes(w));
   const cols = ['price', 'rate', 'qty', 'quantity', 'amount', 'total'].filter(c => words.some(w => w === c || w === c + 's'));
-  return nameCol && cols.length >= 2;
+  // OCR often drops the right-hand headings, leaving just "Item Price"
+  return nameCol && (cols.length >= 2 || (words.length === 2 && /^items?$/.test(words[0]) && cols.length === 1));
 }
 
 /**
@@ -267,6 +268,17 @@ export function parseBillLine(raw, cols) {
   return out;
 }
 
+// A "name price qty total" row as OCR reads it: ₹ turns into %, X, & or a leading 2,
+// and 0 into o. Accepted only when price x qty proves the total.
+function tableRow(norm) {
+  const m = norm.match(/^(.*?[a-zA-Z\u0900-\u097F].*?)\s+[\u20b9%X&]?\s*(\d+(?:\.\d+)?)\s+([0-9oO]{1,2})\s+[\u20b9%X&]?\s*(\d+(?:\.\d+)?)$/);
+  if (!m) return null;
+  const price = Number(m[2]), qty = Number(m[3].replace(/o/gi, '0')), total = m[4];
+  const want = round2(price * qty);
+  if (!qty || qty > 30 || !(Number(total) === want || (/^[27]/.test(total) && Number(total.slice(1)) === want))) return null;
+  return { name: titleCase(m[1].trim()), qty, price, conf: 'ok' };
+}
+
 // Full bill text -> { items, billTotal, extras, ignored, printedSubtotal }
 //
 // A printed bill is a table with a life of its own around it: shop name, GSTIN, invoice number,
@@ -286,7 +298,7 @@ export function parseBillText(text) {
       lines.push(...parts);
     } else lines.push(rl);
   }
-  const norms = lines.map(l => l.replace(CLEAN_RE, ' ').trim());
+  const norms = lines.map(l => l.replace(CLEAN_RE, ' ').replace(/\b([cs])gs{1,2}t\b/gi, (m, a) => a.toUpperCase() + 'GST').trim());
 
   // the table: the header row, and the line that closes it
   const headIdx = norms.findIndex(n => isItemHeaderLine(n));
@@ -302,6 +314,7 @@ export function parseBillText(text) {
 
   // a charge whose amount wrapped onto the line below it — "CGST 2.5%" / "8.25"
   let pending = null;
+  const rated = [];   // GST lines with their rate, to recover an amount OCR lost
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
@@ -347,13 +360,16 @@ export function parseBillText(text) {
       // "CGST 2.5%", "SGST @2.5%", or just "CGST" — the rate is never the amount, and the
       // amount may be printed on either of the next lines
       pending = { label: chargeLabel(norm) };
+      const rate = norm.match(/(\d+(?:\.\d+)?)\s*%/);
+      if (rate) rated.push({ label: pending.label, rate: rate[1] });
       ignored.push(line); continue;
     }
 
     if (FOOTER_RE.test(norm) || CONTACT_RE.test(norm)) { ignored.push(line); continue; }
     if (!itemZone(i)) { ignored.push(line); continue; }
 
-    const item = parseBillLine(line, cols);
+    const qtyFirst = cols && cols.includes('qty') && cols.includes('price') && cols.indexOf('qty') < cols.indexOf('price');
+    const item = (headIdx >= 0 && !qtyFirst && tableRow(norm)) || parseBillLine(line, cols && cols.filter(c => c !== 'name').length > 1 ? cols : null);
     // a line whose price was rejected for being negative ("Thali -5", "-5 Thali") still becomes
     // an item — with no price — as long as something in it is a name. A line that is only a
     // negative amount ("-5") is not an item.
@@ -363,6 +379,18 @@ export function parseBillText(text) {
       if (item.price == null && !rejectedPrice && items.length && !/[a-zA-Z]{3,}/.test(norm)) { ignored.push(line); continue; }
       items.push(item);
     } else ignored.push(line);
+  }
+  // CGST and SGST are always equal at the same rate: fill in the one OCR dropped
+  const find = (re) => extras.find(e => re.test(e.label));
+  for (const [miss, other] of [[/sgst/i, /cgst/i], [/cgst/i, /sgst/i]]) {
+    const lost = rated.find(r => miss.test(r.label));
+    const twin = rated.find(r => other.test(r.label));
+    if (lost && twin && lost.rate === twin.rate && !find(miss) && find(other)) extras.push({ label: lost.label, amount: find(other).amount });
+  }
+  // a printed total a few paise off the sum is the bill's own round-off
+  if (headIdx >= 0 && printedSubtotal != null && billTotal != null && extras.length && items.every(i => i.price != null)) {
+    const diff = round2(billTotal - items.reduce((a, i) => a + i.price * i.qty, 0) - extras.reduce((a, e) => a + e.amount, 0));
+    if (diff !== 0 && Math.abs(diff) < 1) extras.push({ label: 'Round Off', amount: diff });
   }
   // if we found priced lines, price-less lines before the first or after the last
   // priced line are headers/noise (shop name etc.) — not items

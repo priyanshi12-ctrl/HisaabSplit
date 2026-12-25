@@ -344,3 +344,13 @@ body.cropping { overflow: hidden; }
 @media (max-width: 360px) {
   .ws-step span { display: none; }
 }
+
+/* ---------- "New bill" in the Bill card ----------
+   The button went in beside the bill name and the date, and on a 430 px phone the name (60% wide)
+   and the date left it a round 90 px blob on two lines. The head now wraps instead: the name takes
+   the room it needs, and the button stays a small pill on one line. */
+.receipt-head { flex-wrap: wrap; row-gap: 8px; }
+.receipt-head .bill-title { width: auto; flex: 1 1 8rem; min-width: 5.5rem; }
+.receipt-head .receipt-date { flex: 0 0 auto; }
+.receipt-head #btnNewBillTop { flex: 0 0 auto; align-self: center; padding: 8px 14px; font-size: .85rem; line-height: 1.2; white-space: nowrap; border-radius: 999px; }
+.receipt-head #btnNewBillTop:focus-visible { outline: 2px solid var(--brass, #e7b72e); outline-offset: 2px; }

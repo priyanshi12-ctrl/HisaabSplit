@@ -1433,14 +1433,26 @@ $('#btnSpeakResult').addEventListener('click', () => {
   if (!ok) toast('This browser cannot read aloud');
 });
 
-$('#btnNew').addEventListener('click', () => {
+function startNewBill() {
   const upi = S.upi;
   S = emptyState(); S.upi = upi; S.billId = '';
   $('#savedNote').hidden = true;
   $('#billTitle').value = 'Bill';
   $('#billText').value = '';
   save(); renderItems(); renderPeople(); setStep(1);
+  $('#pasteBox').hidden = true;
+  $('#ocrReview').hidden = true;
+  lastScan = null;
   toast('New bill ready');
+}
+$('#btnNew').addEventListener('click', startNewBill);
+// the Bill card button asks twice, so one stray tap cannot wipe the bill
+let armed = null;
+$('#btnNewBillTop').addEventListener('click', (e) => {
+  const b = e.currentTarget;
+  const reset = () => { clearTimeout(armed); armed = null; b.textContent = 'New bill'; };
+  if (!armed && S.items.length) { b.textContent = 'Tap again to clear'; armed = setTimeout(reset, 3000); return; }
+  reset(); startNewBill();
 });
 
 // ---------- init ----------

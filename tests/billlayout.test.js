@@ -4,10 +4,12 @@
 // Sub Total 329.50, CGST 8.25, SGST 8.25, Round Off −0.50, printed as "Mode: Cash Total 346".
 //
 // BILL_RAW is that bill as OCR hands it over — every line of the page, in page order, including the
-// shop name, the invoice and table lines, the phone number and the footer. The values are the ones
-// on the paper; the spacing is what a reader produces. (The photo itself was not in the workspace,
-// so this is the transcription the app is tested against rather than a dump from Tesseract — the
-// first thing to do with the real photo is run it through `ocrImage` and add the dump below.)
+// shop name, the invoice and table lines, the phone number and the footer.
+//
+// The real reading of the real photo is in tests/bill-ocr.test.js ("HOTEL CITY LITE", "Item Price",
+// "Panner masala 180 o1 %180", "Butter Naan X50 03 2150", an SGST whose amount the reader lost).
+// It is uglier than anything written by hand would be, and it is the one that matters: it is why
+// the % and the stray 2 and the missing amount are handled at all.
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { parseBillText, parseBillLine, isItemHeaderLine, headerColumns, numbersOnLine } from '../src/parser.js';
@@ -272,5 +274,55 @@ test('screen: a line the reader could not make add up is marked, and editing it 
   assert.equal(app.$$('#ocrReview .ocr-line.flagged').length, 0);
   assert.equal(app.saved().items[0].flag, undefined);
   assert.equal(app.saved().items[0].conf, 'ok');
+  assert.deepEqual(app.errors, []);
+});
+
+// ---- the real reading of the real photo, through the screen ----
+// The same text as tests/bill-ocr.test.js, which checks the parse alone.
+const REAL_BILL_OCR = `HOTEL CITY LITE
+Malad west Mumbai Maharashtra
+
+++ RECEIPT --0+0-0--000
+
+Name: RAINISH UPADHYAY Invoice No: 7723
+Table: #98 Date: 12 Jul 2023
+
+Item Price
+
+Panner masala 180 o1 %180
+Butter Naan X50 03 2150
+
+Sub-Total: % 329.5
+cGSsT: 2.5% &
+8.25
+
+sGsT: 2.5% &
+
+Mode: Cash Total: % 346
+
+**SAVE PAPER SAVE NATURE !!
+YOU CAN NOW CALL US ON 1800 226344 (TOLL
+FREE) FOR QUERIES/COMPLAINTS.
+
+Time: 09:08`;
+
+test('screen: the real photo reading lands as the bill on the paper', async () => {
+  const app = await bootApp(new Map());
+  app.window.__hsPhoto.setDeviceReader(async () => REAL_BILL_OCR);
+  await app.window.__hsPhoto.read(new Blob([new Uint8Array(4000)], { type: 'image/jpeg' }), null, null);
+
+  assert.deepEqual(app.saved().items.map(i => [i.name, i.qty, i.price, i.qty * i.price]), [
+    ['Panner Masala', 1, 180, 180],
+    ['Butter Naan', 3, 50, 150],
+  ]);
+  // SGST was dropped by the reader; it is copied from CGST because the rates match
+  assert.deepEqual(app.saved().extras.map(e => [e.label, e.amount]), [['CGST', 8.25], ['SGST', 8.25], ['Round Off', -0.5]]);
+  assert.equal(app.saved().billTotal, 346);
+  const box = app.$('#ocrReview');
+  assert.equal(box.hidden, false);
+  assert.match(app.text(box.querySelector('.ocr-msg')), /matches the bill total of ₹346/);
+  assert.equal(app.$$('#ocrReview .ocr-line').length, 2, 'the shop name, the toll-free line and the time are not items');
+  assert.equal(app.$$('#ocrReview .ocr-charge').length, 3);
+  assert.equal(app.$$('#ocrReview .ocr-line.flagged').length, 0, 'nothing here is a guess any more');
   assert.deepEqual(app.errors, []);
 });
