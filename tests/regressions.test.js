@@ -475,7 +475,10 @@ test('fix 1 — RELOAD: what was paid, and every own UPI ID, is kept and still r
   app = await bootApp(store);                    // refresh
   assert.equal(app.$('#panel-4').hidden, false, 'the app opens on the step it was left on');
   assert.equal(app.$('#resultSettle').hidden, false);
-  assert.deepEqual(settleRows(app), ['Sunita pays Ravi ₹112.50 Pay via UPIQRCopy linkRemind']);
+  // the pay link is printed under the row now, so it can be read out instead of tapped
+  const settleRow = settleRows(app);
+  assert.equal(settleRow.length, 1);
+  assert.match(settleRow[0], /^Sunita pays Ravi ₹112\.50 Pay via UPIQRCopy linkRemind https:\/\/hisaabsplit\.test\/pay\.html\?pa=ravi%40okhdfcbank&pn=Ravi&am=112\.50&cu=INR&tn=/);
   const pay = app.$$('#settleList a[href^="upi:"]');
   assert.equal(pay.length, 1);
   assert.equal(upiLinkQuery(pay[0].getAttribute('href')).get('pn'), 'Ravi');

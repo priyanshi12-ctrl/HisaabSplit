@@ -205,3 +205,142 @@ html[data-theme="light"] .demo-card { box-shadow: 0 1px 2px rgba(35, 32, 16, .08
 .theme-toggle .i-moon { display: none; }
 html[data-theme="light"] .theme-toggle .i-sun { display: none; }
 html[data-theme="light"] .theme-toggle .i-moon { display: block; }
+
+/* ---------- receivers: each one's own UPI ID ---------- */
+.recv-block { margin: 14px 0 6px; padding: 14px; border: 1px solid var(--line-2, #3a3b29); border-radius: 14px; background: var(--paper-2, #12130d); }
+.recv-head { margin: 0 0 10px; font-size: .9rem; font-weight: 700; color: var(--ink-soft, #b9b5a1); }
+.recv-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px dashed var(--line, #2a2b1e); }
+.recv-row:first-of-type { border-top: 0; }
+.recv-who { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.recv-amt { font-size: .82rem; color: var(--ink-faint, #8d896f); }
+.recv-upi { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; }
+.recv-upi:focus { outline: 2px solid var(--brass, #d9a60c); outline-offset: 1px; }
+.recv-row.missing .recv-upi { border-color: var(--red, #b3362c); box-shadow: 0 0 0 3px var(--red-soft, rgba(179,54,44,.10)); }
+.recv-note { grid-column: 1 / -1; font-size: .78rem; color: var(--ink-faint, #8d896f); }
+.recv-row.missing .recv-note { color: var(--red, #b3362c); font-weight: 600; }
+@media (max-width: 560px) { .recv-row { grid-template-columns: 1fr; } }
+
+/* the pay link, readable on screen */
+.pay-link { display: block; margin: 8px 0 0; padding: 7px 9px; border-radius: 8px; background: var(--paper-2, #12130d); border: 1px solid var(--line, #2a2b1e); font-size: .74rem; word-break: break-all; color: var(--ink-soft, #b9b5a1); }
+.pay-link.missing { color: var(--red, #b3362c); font-weight: 600; border-style: dashed; }
+.share-warn { margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; font-size: .82rem; font-weight: 600; color: var(--red, #b3362c); background: var(--red-soft, rgba(179,54,44,.10)); border: 1px solid var(--red, #b3362c); }
+.share-warn[hidden] { display: none !important; }
+
+/* ---------- what the photo read, against the printed total ---------- */
+.ocr-review { margin: 12px 0 6px; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line-2, #3a3b29); background: var(--paper-2, #12130d); }
+.ocr-review.ok { border-color: var(--green, #5f7a1a); }
+.ocr-review.warn { border-color: var(--brass, #d9a60c); }
+.ocr-msg { margin: 0 0 8px; font-size: .84rem; font-weight: 600; color: var(--ink-soft, #b9b5a1); }
+.ocr-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ocr-line { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 4px 10px; align-items: center; padding: 6px 8px; border-radius: 9px; }
+.ocr-line.flagged { background: var(--amber-soft, rgba(217,166,12,.18)); box-shadow: inset 3px 0 0 var(--brass, #d9a60c); }
+.ol-name { font-size: .86rem; overflow: hidden; text-overflow: ellipsis; }
+.ol-price { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; text-align: right; }
+.ocr-line.flagged .ol-price { border-color: var(--brass, #d9a60c); }
+.ol-why { grid-column: 1 / -1; font-size: .74rem; color: var(--ink-faint, #8d896f); }
+.ocr-line.flagged .ol-why { color: var(--brass-deep, #b3860a); font-weight: 600; }
+
+/* ---------- fixed amounts ---------- */
+.fixed-tag { margin-left: 8px; padding: 2px 7px; border-radius: 999px; font-size: .72rem; font-weight: 700; color: var(--olive-deep, #5a6410); background: var(--olive-soft, rgba(111,122,21,.14)); }
+.fixed-tag.none { color: var(--ink-faint, #8d896f); background: transparent; font-weight: 500; }
+.fixed-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 10px 0 0; padding: 9px 11px; border-radius: 11px; font-size: .82rem; background: var(--olive-soft, rgba(111,122,21,.14)); }
+
+/* ---------- crop step ---------- */
+.crop-modal { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8, 9, 5, .82); }
+.crop-modal[hidden] { display: none !important; }
+.crop-inner { width: min(560px, 100%); max-height: 94vh; overflow: auto; padding: 16px; border-radius: 16px; background: var(--card, #15160e); border: 1px solid var(--line-2, #3a3b29); box-shadow: var(--shadow, 0 16px 40px -16px rgba(0,0,0,.5)); }
+.crop-title { margin: 0 0 10px; font-weight: 700; font-size: .95rem; }
+.crop-stage { position: relative; touch-action: none; user-select: none; border-radius: 12px; overflow: hidden; background: #000; }
+.crop-stage img { display: block; width: 100%; height: auto; pointer-events: none; }
+.crop-box { position: absolute; border: 2px solid var(--brass, #d9a60c); background: rgba(217, 166, 12, .14); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45); pointer-events: none; }
+.crop-box[hidden] { display: none !important; }
+.crop-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 8px; }
+body.cropping { overflow: hidden; }
+
+/* ---------- saved bills ---------- */
+.bills-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.bills-count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: var(--olive-soft, rgba(111,122,21,.14)); color: var(--olive-deep, #5a6410); }
+.bills-saved { font-size: .78rem; color: var(--ink-faint, #8d896f); }
+.bills-panel { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; padding: 12px; border: 1px solid var(--line-2, #3a3b29); border-radius: 14px; background: var(--paper-2, #12130d); }
+.bills-panel[hidden] { display: none !important; }
+.bill-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px dashed var(--line, #2a2b1e); }
+.bill-item:first-child { border-top: 0; }
+.bill-name { width: 100%; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; font-weight: 600; }
+.bill-name:focus { outline: 2px solid var(--brass, #d9a60c); outline-offset: 1px; }
+.bill-meta { grid-column: 1 / 2; font-size: .78rem; color: var(--ink-faint, #8d896f); }
+.bill-acts { grid-column: 2 / 3; grid-row: 1 / 3; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 560px) { .bill-item { grid-template-columns: 1fr; } .bill-acts { grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; } }
+
+/* ---------- repayments against the settlement ---------- */
+.settle-item { display: flex; flex-direction: column; gap: 8px; }
+.settle-item .settle-row { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.settle-item.st-paid .settle-row { border-color: var(--green, #5f7a1a); }
+.pay-track { display: flex; flex-direction: column; gap: 7px; padding: 9px 12px 11px; border: 1px dashed var(--line-2, #3a3b29); border-top: 0; border-radius: 0 0 12px 12px; background: var(--paper-2, #12130d); }
+.settle-item.st-paid .pay-track { border-color: var(--green, #5f7a1a); }
+.pay-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pay-status { font-size: .8rem; font-weight: 700; }
+.pay-status.pending { color: var(--ink-faint, #8d896f); }
+.pay-status.partial { color: var(--brass-deep, #b3860a); }
+.pay-status.paid { color: var(--green, #5f7a1a); }
+.pay-changed { font-size: .74rem; font-weight: 600; color: var(--red, #b3362c); }
+.pay-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.pay-entry { font-size: .76rem; padding: 3px 8px; border-radius: 999px; background: var(--olive-soft, rgba(111,122,21,.14)); color: var(--ink-soft, #b9b5a1); }
+.pay-add { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.pay-input { width: 130px; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; font-size: .88rem; }
+.pay-date { padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; font-size: .82rem; }
+.pay-input:focus, .pay-date:focus { outline: 2px solid var(--brass, #d9a60c); outline-offset: 1px; }
+.pay-totals { margin: 4px 0 0; padding: 10px 12px; border-radius: 11px; font-size: .86rem; font-weight: 600; color: var(--ink-soft, #b9b5a1); background: var(--paper-2, #12130d); border: 1px solid var(--line-2, #3a3b29); }
+.pay-totals.all-paid { color: var(--green, #5f7a1a); border-color: var(--green, #5f7a1a); }
+.pay-totals[hidden] { display: none !important; }
+.pay-warn { margin: 8px 0 0; font-size: .8rem; font-weight: 600; color: var(--red, #b3362c); }
+.pay-note { margin: 10px 0 0; font-size: .76rem; line-height: 1.45; color: var(--ink-faint, #8d896f); }
+.pay-note[hidden] { display: none !important; }
+
+/* ---------- AI scanning ---------- */
+.scan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; padding: 9px 12px; border: 1px dashed var(--line-2, #3a3b29); border-radius: 11px; background: var(--paper-2, #12130d); }
+.scan-toggle { display: inline-flex; align-items: center; gap: 7px; font-size: .88rem; font-weight: 700; color: var(--ink-soft, #b9b5a1); cursor: pointer; }
+.scan-toggle input { width: 17px; height: 17px; accent-color: var(--brass, #d9a60c); cursor: pointer; }
+.scan-toggle input:focus-visible { outline: 2px solid var(--brass, #d9a60c); outline-offset: 2px; }
+.scan-note { flex: 1 1 240px; min-width: 0; font-size: .78rem; line-height: 1.45; color: var(--ink-faint, #8d896f); }
+.ocr-source { margin: 0 0 4px; font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--brass-deep, #b3860a); }
+.ocr-review.ok .ocr-source { color: var(--green, #5f7a1a); }
+.ocr-line { grid-template-columns: minmax(0, 1fr) 48px 92px 26px; }
+.ocr-line .ol-name { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: inherit; font: inherit; font-size: .86rem; min-width: 0; }
+.ocr-line .ol-name:hover, .ocr-line .ol-name:focus { border-color: var(--line-2, #3a3b29); background: var(--card, #15160e); }
+.ocr-line .ol-qty { width: 100%; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; font-size: .86rem; text-align: center; }
+.ocr-line .ol-del, .ocr-charge .ol-del { width: 26px; height: 26px; border: none; border-radius: 8px; background: transparent; color: var(--ink-faint, #8d896f); font-size: .8rem; }
+.ocr-line .ol-del:hover, .ocr-charge .ol-del:hover { background: var(--red-soft, rgba(179,54,44,.1)); color: var(--red, #b3362c); }
+.ocr-charges { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.ocr-charge { display: grid; grid-template-columns: minmax(0, 1fr) 92px 26px; gap: 4px 8px; align-items: center; padding: 6px 8px; border-radius: 9px; background: var(--olive-soft, rgba(111,122,21,.14)); }
+.ocr-charge .oc-label, .ocr-charge .oc-amount { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; font-size: .84rem; min-width: 0; }
+.ocr-charge .oc-amount { text-align: right; }
+.ocr-sum { margin: 10px 0 0; font-size: .78rem; font-weight: 600; color: var(--ink-faint, #8d896f); }
+@media (max-width: 520px) { .ocr-line { grid-template-columns: minmax(0, 1fr) 44px 84px 24px; } }
+
+/* ---------- narrow phones: a name is worth a whole line ----------
+   At 430 px the four-across review row left ~110 px for the item name, so "Paneer Tikka" arrived as
+   "Paneer Tika" — exactly the thing a reviewer is supposed to be checking. Named rows get their own
+   line on a phone; the numbers sit under it. The bill's own rows get the same room by trimming the
+   quantity and price columns instead of the name. */
+@media (max-width: 520px) {
+  .ocr-line { grid-template-columns: 54px minmax(0, 1fr) 26px; grid-template-areas: "name name name" "qty total del"; gap: 6px 8px; padding: 8px; }
+  .ocr-line .ol-name { grid-area: name; font-size: .92rem; background: var(--paper-2, #12130d); border-color: var(--line-2, #3a3b29); }
+  .ocr-line .ol-qty { grid-area: qty; }
+  .ocr-line .ol-price { grid-area: total; }
+  .ocr-line .ol-del { grid-area: del; justify-self: end; }
+  .ocr-line .ol-why { grid-column: 1 / -1; }
+  .item-row { grid-template-columns: minmax(0, 1fr) 46px 80px 30px; gap: 6px; }
+  .item-row input { font-size: .92rem; }
+  .item-row .item-name-wrap { min-width: 0; }
+  .item-row .i-name { flex: 1 1 auto; width: 100%; min-width: 0; }
+}
+
+/* The four step tabs are the app's top line; on a 390 px phone "Summary" was being pushed off the
+   right edge of the workspace. Smaller labels and bubbles keep all four inside the card. */
+@media (max-width: 520px) {
+  .ws-step { font-size: .78rem; gap: 4px; padding: 12px 6px; }
+  .ws-step span { width: 20px; height: 20px; font-size: .7rem; }
+}
+@media (max-width: 360px) {
+  .ws-step span { display: none; }
+}

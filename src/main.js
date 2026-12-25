@@ -7,10 +7,22 @@ import { STATE_V, STORAGE_KEY, emptyState, loadState, saveState, readSaved, read
 import {
   resultModel, summaryText, shareMessage, transferMessage, typedPrice,
   UPI_ID_NOT_USED, UPI_OWNER_UNKNOWN, UPI_MISSING, upiMissingNote, upiOnOwnCard, upiClashNote,
+  receiverUpiRows, shareBlockWarning, fixedLabel, scanReview,
 } from './views.js';
 import { escapeHtml, el, initial } from './render.js';
 import { SAMPLES } from './samples.js';
 import { listen, recognitionSupported, speakHindi } from './speech.js';
+import {
+  PAY_NOTE, addPayment, undoPayment, markFullyPaid, transferStatus, billTotals,
+  withRemaining, applyRemaining, paymentsChangedWarning, statusText, totalsText, dateLabel,
+  todayISO, dropPersonPayments,
+} from './payments.js';
+import { scanWithAI, aiScanOn, setAiScan } from './scan.js';
+import { scanSourceLabel, SCAN_NOTE } from './scanparse.js';
+import {
+  readBook, writeBook, saveBill, renameBill, deleteBill, findBill, billMeta, savedWhen,
+  billFromSaved, cleanBillName, bookIsEmpty,
+} from './bills.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -26,6 +38,11 @@ let activeRec = null;
 
 function save() { saveState(window.localStorage, S); }
 function load() { S = loadState(readSaved(window.localStorage)); }
+
+// The saved-bill book is a second localStorage key, so nothing about the bill on screen,
+// the UPI ID or the theme is touched by saving a copy.
+let book = readBook(window.localStorage);
+let pendingOpen = '';          // the saved bill a second tap would open
 
 // ---------- toast ----------
 let toastT;
@@ -302,29 +319,344 @@ $('#btnSpeakItems').addEventListener('click', () => {
 });
 $('#voiceStop').addEventListener('click', () => { try { activeRec?.stop(); } catch {} });
 
-// photo OCR
+// photo OCR — camera or gallery, then a crop step, then the reading
+let pendingPhoto = null;     // the file waiting to be cropped
+let cropSel = null;          // the selection on screen, in display pixels
+let cropSize = null;         // the photo's size, noted when it loads (the preview is gone by read time)
+
+// The scanning switch: on by default. Off keeps every photo on the device (Tesseract only).
+$('#scanAi').checked = aiScanOn(window.localStorage);
+$('#scanNote').textContent = SCAN_NOTE;
+$('#scanAi').addEventListener('change', (e) => {
+  setAiScan(window.localStorage, e.target.checked);
+  toast(e.target.checked
+    ? 'AI scanning on — photos are sent to the scanning service to be read'
+    : 'AI scanning off — photos are read on your device');
+});
+
 $('#btnPhoto').addEventListener('click', () => $('#fileInput').click());
-$('#fileInput').addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const st = $('#ocrStatus');
-  st.hidden = false; st.textContent = 'Reading the bill… 0%';
-  try {
-    const { ocrImage } = await import('./ocr.js');
-    const text = await ocrImage(file, (p) => { st.textContent = `Reading the bill… ${Math.round(p * 100)}%`; });
+$('#btnGallery').addEventListener('click', () => $('#galleryInput').click());
+for (const id of ['#fileInput', '#galleryInput']) {
+  $(id).addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
     e.target.value = '';
+    if (file) pickPhoto(file);
+  });
+}
+
+// A photo that could not be opened used to leave the crop step on a black square with no word
+// about it, and the failure only showed up later as "OCR couldn't run — check your internet".
+// So the file is checked first: right kind, small enough, and an image the browser can decode.
+export const PHOTO_LIMIT = { maxBytes: 15 * 1024 * 1024 };
+function pickPhoto(file) {
+  const type = String(file.type || '').toLowerCase();
+  const name = String(file.name || '').toLowerCase();
+  const heic = /^image\/(heic|heif)$/.test(type) || /\.(heic|heif)$/.test(name);
+  if (!type.startsWith('image/') || heic) {
+    toast(heic
+      ? 'The browser cannot open an iPhone HEIC photo — in Photos use “Share as JPEG”, or pick another photo'
+      : 'That file is not a photo — pick a JPEG or PNG of the bill');
+    return;
+  }
+  if (file.size > PHOTO_LIMIT.maxBytes) {
+    toast(`That photo is ${(file.size / (1024 * 1024)).toFixed(1)} MB — please use one under 15 MB`);
+    return;
+  }
+  openCrop(file);
+}
+
+// ---- crop step ----
+function openCrop(file) {
+  pendingPhoto = file;
+  cropSel = null;
+  cropSize = null;
+  const box = $('#cropBox');
+  box.hidden = true; box.style.left = box.style.top = box.style.width = box.style.height = '';
+  const img = $('#cropImg');
+  img.onload = () => {
+    // the real pixel size is noted now: by the time "Read the selection" runs the preview has
+    // already been cleared, and reading the size then gave 0×0 and an empty crop
+    cropSize = img.naturalWidth ? { width: img.width, height: img.height, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight } : null;
+    if (!cropSize) { photoUnreadable(); return; }
+    $('#cropHint').textContent = 'Drag a box around the bill, or read the whole photo.';
+  };
+  img.onerror = () => photoUnreadable();
+  img.src = URL.createObjectURL(file);
+  $('#cropModal').hidden = false;
+  document.body.classList.add('cropping');
+}
+
+// The file is an image by name but the browser cannot decode it (damaged photo, HEIC on an
+// Android phone, a PDF renamed to .jpg). Close the crop step and say what to do instead.
+function photoUnreadable() {
+  closeCrop();
+  toast('That photo could not be opened — try another one, or type/speak the bill');
+}
+function closeCrop() {
+  const img = $('#cropImg');
+  if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+  img.removeAttribute('src');
+  $('#cropModal').hidden = true;
+  document.body.classList.remove('cropping');
+  pendingPhoto = null; cropSel = null;
+}
+$('#cropCancel').addEventListener('click', closeCrop);
+$('#cropFull').addEventListener('click', () => { const f = pendingPhoto; closeCrop(); if (f) runOcr(f, null); });
+$('#cropRead').addEventListener('click', () => {
+  const f = pendingPhoto;
+  const sel = cropSel;
+  const size = cropSize;
+  if (!f) return;
+  if (!sel) { toast('Drag a box on the photo first — or tap “Read the whole photo”'); return; }
+  closeCrop();
+  runOcr(f, sel, size);
+});
+
+// drag a selection on the photo
+(function cropDrag() {
+  const stage = $('#cropStage');
+  const box = $('#cropBox');
+  let start = null;
+  const point = (e) => {
+    const r = stage.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: Math.max(0, Math.min(r.height, e.clientY - r.top)) };
+  };
+  stage.addEventListener('pointerdown', (e) => {
+    if (!pendingPhoto) return;
+    start = point(e);
+    box.hidden = false;
+    box.style.left = start.x + 'px'; box.style.top = start.y + 'px';
+    box.style.width = '0px'; box.style.height = '0px';
+    stage.setPointerCapture?.(e.pointerId);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!start) return;
+    const p = point(e);
+    const x = Math.min(start.x, p.x), y = Math.min(start.y, p.y);
+    box.style.left = x + 'px'; box.style.top = y + 'px';
+    box.style.width = Math.abs(p.x - start.x) + 'px'; box.style.height = Math.abs(p.y - start.y) + 'px';
+    cropSel = { x, y, w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y) };
+  });
+  const end = () => { if (!start) return; start = null; if (cropSel && (cropSel.w < 12 || cropSel.h < 12)) { cropSel = null; box.hidden = true; } };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+})();
+
+// ---- read the photo ----
+// The photo is read in two ways. First the AI scan: the cropped, compressed photo goes to
+// /api/scan, which asks a vision model for the lines. If that is switched off, not deployed, slow
+// or unsure, the same photo is read on the device with Tesseract — so scanning never becomes the
+// only way to get a bill in.
+async function runOcr(file, sel, size) {
+  const st = $('#ocrStatus');
+  const cropped = await cropForPhoto(file, sel, size);
+
+  if (aiScanOn(window.localStorage)) {
+    st.hidden = false; st.textContent = 'Scanning the bill…';
+    const ai = await scanWithAI(cropped);
+    if (ai.ok) {
+      st.hidden = true;
+      applyScan(ai.review, 'ai');
+      return;
+    }
+    if (ai.reason !== 'disabled' && ai.reason !== 'busy') {
+      // said once, so nobody is left wondering why the reading took the slow road
+      toast(`${ai.error} Reading the photo on your device instead…`);
+    }
+  }
+
+  st.hidden = false; st.textContent = 'Reading the bill…';
+  try {
+    const text = await readOnDevice(cropped, (p) => { st.textContent = `Reading the bill… ${Math.round(p * 100)}%`; });
     st.hidden = true;
-    if (!text.trim()) { toast('Couldn\'t read the bill — try a clearer photo, or speak/type the items'); return; }
+    if (!text.trim()) { toast('Couldn\'t read the bill — try a tighter crop, or speak/type the items'); return; }
     $('#pasteBox').hidden = false;
     $('#billText').value = text.trim();
     const r = parseBillText(text);
-    if (r.items.length) { applyBillText(text); $('#pasteBox').hidden = true; toast(`Found ${r.items.length} items from the photo — give them a quick check`); }
-    else toast('Got the text but no items — edit it below');
+    if (r.items.length) {
+      const beforeItems = S.items.length;
+      const beforeExtras = S.extras.length;
+      applyBillText(text);
+      $('#pasteBox').hidden = true;
+      lastScan = {
+        source: 'device',
+        itemIds: S.items.slice(beforeItems).map(i => i.id),
+        chargeIds: S.extras.slice(beforeExtras).map(c => c.id),
+        total: S.billTotal,
+      };
+      showScanReview();
+      toast(`Found ${r.items.length} items from the photo — give them a quick check`);
+    } else {
+      $('#ocrReview').hidden = false;
+      $('#ocrReview').className = 'ocr-review warn';
+      $('#ocrReview').textContent = 'Got the text but no items — edit the lines below and add them by hand.';
+      toast('Got the text but no items — edit it below');
+    }
   } catch {
     st.hidden = true;
-    toast('OCR couldn\'t run — check your internet, or speak/type the items');
+    toast('The photo could not be read — check your internet, or speak/type the items');
   }
-});
+}
+
+// The on-device reader. Tesseract is loaded on demand so a bill that was typed or scanned by AI
+// never pays for downloading it; tests replace it through window.__hsPhoto.setDeviceReader.
+let deviceReader = null;
+async function readOnDevice(blob, onProgress) {
+  if (deviceReader) return deviceReader(blob, onProgress);
+  const { ocrImage } = await import('./ocr.js');
+  return ocrImage(blob, onProgress);
+}
+
+// The crop, when one was drawn. cropPhoto hands the photo back untouched if anything is off,
+// which is what keeps a bad rectangle from turning into an empty image.
+async function cropForPhoto(file, sel, size) {
+  if (!sel || !size) return file;
+  try {
+    const { cropPhoto, cropRect } = await import('./ocr.js');
+    return await cropPhoto(file, cropRect(sel, size));
+  } catch { return file; }
+}
+
+// What the last photo produced: which lines belong to it, and where they were read.
+let lastScan = { source: 'device', itemIds: [], chargeIds: [], total: null };
+
+// A scan is applied to the bill straight away, so the review can edit the real lines rather than
+// a copy that then has to be applied again.
+function applyScan(review, source) {
+  const items = review.rows.map(r => ({
+    id: nid(),
+    name: r.name,
+    qty: r.qty,
+    price: r.lineTotal == null ? null : Math.round((r.lineTotal / r.qty) * 1000) / 1000,
+    conf: r.lineTotal == null ? 'low' : 'ok',
+  }));
+  const charges = review.charges.map(c => ({ id: nid(), label: c.label, amount: c.amount }));
+  S.items.push(...items);
+  S.extras.push(...charges);
+  if (review.total != null) S.billTotal = review.total;
+  lastScan = { source, itemIds: items.map(i => i.id), chargeIds: charges.map(c => c.id), total: review.total };
+  save(); renderItems(); renderSplit();
+  showScanReview();
+  toast(source === 'ai'
+    ? `${items.length} items read by AI scanning — check them before splitting`
+    : `Found ${items.length} items from the photo — give them a quick check`);
+}
+
+// The review, built from the bill as it stands: the scanned lines, their charges, and the
+// difference from the printed total. Every box writes back to the bill.
+function currentScanReview() {
+  const rows = S.items
+    .filter(i => lastScan.itemIds.includes(i.id))
+    .map(i => ({
+      id: i.id, name: i.name, qty: i.qty, conf: i.conf, flag: i.flag,
+      lineTotal: i.price == null ? null : Math.round(i.price * i.qty * 100) / 100,
+    }));
+  const charges = S.extras
+    .filter(c => lastScan.chargeIds.includes(c.id))
+    .map(c => ({ id: c.id, label: c.label, amount: c.amount }));
+  return scanReview({
+    source: lastScan.source,
+    items: rows,
+    charges,
+    billTotal: lastScan.total != null ? lastScan.total : S.billTotal,
+  });
+}
+
+function showScanReview() {
+  const box = $('#ocrReview');
+  const r = currentScanReview();
+  if (!r.count && !r.charges.length) {
+    box.hidden = false;
+    box.className = 'ocr-review warn';
+    box.textContent = r.message;
+    return;
+  }
+  box.hidden = false;
+  box.className = 'ocr-review' + (r.matches ? ' ok' : ' warn');
+  box.innerHTML = `
+    <p class="ocr-source">${escapeHtml(scanSourceLabel(r.source))}</p>
+    <p class="ocr-msg">${escapeHtml(r.message)}</p>
+    <ul class="ocr-lines"></ul>
+    <ul class="ocr-charges"></ul>
+    <p class="ocr-sum">${r.count} ${r.count === 1 ? 'line' : 'lines'} · items ${inr(r.itemsSum)}${r.charges.length ? ` · charges ${inr(r.chargesSum)}` : ''} · together ${inr(r.sum)}${r.total == null ? '' : ` · printed total ${inr(r.total)}`}</p>`;
+
+  const ul = box.querySelector('.ocr-lines');
+  r.rows.forEach(row => {
+    const item = S.items.find(x => x.id === row.id);
+    if (!item) return;
+    const li = document.createElement('li');
+    li.className = 'ocr-line' + (row.flagged ? ' flagged' : '');
+    li.innerHTML = `
+      <input class="ol-name" value="${escapeHtml(row.name)}" maxlength="40" aria-label="name of the line ${escapeHtml(row.name)}" />
+      <input class="ol-qty" value="${row.qty}" inputmode="numeric" aria-label="quantity of ${escapeHtml(row.name)}" />
+      <input class="ol-price" inputmode="decimal" value="${row.lineTotal == null || row.lineTotal === 0 ? '' : row.lineTotal}" placeholder="₹ line total" aria-label="line total for ${escapeHtml(row.name)}" />
+      <button class="ol-del" type="button" aria-label="remove ${escapeHtml(row.name)}">✕</button>
+      <span class="ol-why">${escapeHtml(row.reason)}</span>`;
+
+    li.querySelector('.ol-name').addEventListener('change', (e) => {
+      item.name = e.target.value.trim() || item.name;
+      if (item.flag) { delete item.flag; item.conf = 'ok'; }
+      save(); renderItems(); renderSplit(); showScanReview();
+    });
+    li.querySelector('.ol-qty').addEventListener('change', (e) => {
+      const n = parseInt(String(e.target.value).replace(/[^\d]/g, ''), 10);
+      if (!n || n < 1) { toast('A quantity is a whole number from 1'); e.target.value = item.qty; return; }
+      item.qty = n;
+      // a quantity is exactly what the flag was about, so answering it clears the mark
+      if (item.flag) { delete item.flag; item.conf = 'ok'; }
+      save(); renderItems(); renderSplit(); showScanReview();
+    });
+    li.querySelector('.ol-price').addEventListener('change', (e) => {
+      const v = readAmountInput(e.target.value);
+      if (!v.empty && v.value == null) { toast('A line total must be a number of ₹0 or more'); e.target.value = row.lineTotal ?? ''; return; }
+      item.price = v.value == null ? null : Math.round((v.value / item.qty) * 1000) / 1000;
+      item.conf = v.value == null ? 'low' : 'ok';
+      delete item.flag;
+      save(); renderItems(); renderSplit(); showScanReview();
+      toast(v.value == null ? 'Line total cleared' : `${item.name} — ${inr(v.value)}`);
+    });
+    li.querySelector('.ol-del').addEventListener('click', () => {
+      S.items = S.items.filter(x => x.id !== item.id);
+      lastScan.itemIds = lastScan.itemIds.filter(id => id !== item.id);
+      save(); renderItems(); renderSplit(); showScanReview();
+    });
+    ul.appendChild(li);
+  });
+
+  const cl = box.querySelector('.ocr-charges');
+  r.charges.forEach(row => {
+    const extra = S.extras.find(x => x.id === row.id);
+    if (!extra) return;
+    const li = document.createElement('li');
+    li.className = 'ocr-charge';
+    li.innerHTML = `
+      <input class="oc-label" value="${escapeHtml(row.label)}" maxlength="30" aria-label="name of the charge ${escapeHtml(row.label)}" />
+      <input class="oc-amount" inputmode="decimal" value="${row.amount}" aria-label="amount of the charge ${escapeHtml(row.label)}" />
+      <button class="ol-del" type="button" aria-label="remove ${escapeHtml(row.label)}">✕</button>`;
+    li.querySelector('.oc-label').addEventListener('change', (e) => {
+      extra.label = e.target.value.trim() || extra.label;
+      save(); renderItems(); renderSplit(); showScanReview();
+    });
+    li.querySelector('.oc-amount').addEventListener('change', (e) => {
+      if (/\bdiscount\b/i.test(extra.label)) {
+        const v = parseDiscountAmount(e.target.value);
+        if (v == null) { toast('A discount must be a number'); e.target.value = row.amount; return; }
+        extra.amount = v === 0 ? 0 : -Math.abs(v);
+      } else {
+        const v = readAmountInput(e.target.value);
+        if (!v.empty && v.value == null) { toast('A charge must be a number of ₹0 or more'); e.target.value = row.amount; return; }
+        extra.amount = v.value == null ? 0 : v.value;
+      }
+      save(); renderItems(); renderSplit(); showScanReview();
+    });
+    li.querySelector('.ol-del').addEventListener('click', () => {
+      S.extras = S.extras.filter(x => x.id !== extra.id);
+      lastScan.chargeIds = lastScan.chargeIds.filter(id => id !== extra.id);
+      save(); renderItems(); renderSplit(); showScanReview();
+    });
+    cl.appendChild(li);
+  });
+}
 
 $('#toStep2').addEventListener('click', () => {
   if (!S.items.length) { toast('Add the bill first — photo, voice or text'); return; }
@@ -357,6 +689,7 @@ function renderPeople() {
       S.items.forEach(it => { if (it.assignees) it.assignees = it.assignees.filter(id => id !== p.id); });
       delete S.fixed[p.id];
       delete S.paid[p.id];
+      S.payments = dropPersonPayments(S.payments, p.id);
       save(); renderPeople(); renderSplit();
     });
     wrap.appendChild(node);
@@ -438,28 +771,58 @@ function renderSplit() {
   } else if (S.mode === 'fixed') {
     const list = document.createElement('div');
     list.className = 'fixed-list';
+    // the bar above the note names everyone on a fixed amount, and clears them all
+    let bar = null;
+    const drawBar = () => {
+      const fixedWho = S.people.filter(p => S.fixed[p.id] != null && S.fixed[p.id] !== '');
+      if (!fixedWho.length) { if (bar) bar.remove(); bar = null; return; }
+      if (!bar) { bar = document.createElement('div'); bar.className = 'fixed-bar'; list.after(bar); }
+      bar.innerHTML = `<span>${fixedWho.length} of ${S.people.length} on a fixed amount — ${fixedWho.map(p => escapeHtml(p.name) + ' ' + escapeHtml(fixedLabel(S.fixed[p.id], inr))).join(', ')}</span>`;
+      bar.appendChild(btn('btn btn-ghost btn-small', 'Clear', () => {
+        S.fixed = {};
+        save(); renderSplit();
+        toast('Fixed amounts cleared — the bill is split equally again');
+      }));
+    };
     S.people.forEach(p => {
       const row = document.createElement('div');
+      const input = document.createElement('input');
+      input.type = 'text'; input.inputMode = 'decimal';
+      input.placeholder = '₹ empty = split the rest';
+      input.value = S.fixed[p.id] ?? '';
+      input.setAttribute('aria-label', `fixed amount for ${p.name}`);
+      const label = document.createElement('label');
+      label.textContent = p.name;
+      const tag = document.createElement('span');
+      label.appendChild(tag);
       row.className = 'fixed-row';
-      row.innerHTML = `<label>${escapeHtml(p.name)}</label><input inputmode="decimal" placeholder="₹ empty = split the rest" value="${escapeHtml(S.fixed[p.id] ?? '')}" aria-label="fixed amount for ${escapeHtml(p.name)}" />`;
-      const input = row.querySelector('input');
-      const apply = () => {
+      row.appendChild(label); row.appendChild(input);
+      // the row says, right where the amount is typed, whether this person is on a fixed amount
+      const paint = () => {
+        const text = fixedLabel(S.fixed[p.id], inr);
+        row.className = 'fixed-row' + (text ? ' is-fixed' : '');
+        tag.className = 'fixed-tag' + (text ? '' : ' none');
+        tag.textContent = text || 'splits the rest';
+      };
+      paint();
+      input.addEventListener('change', () => {
         // "1,000" is 1000; blank clears; negative or unreadable is rejected — the old value stays
         const r = readAmountInput(input.value);
         if (!r.empty && r.value == null) {
           toast('A fixed amount must be a number of ₹0 or more');
           input.value = S.fixed[p.id] ?? '';
+          paint();
           renderPreview();
           return;
         }
         if (r.empty) delete S.fixed[p.id];
         else S.fixed[p.id] = r.value;
-        save(); renderPreview();
-      };
-      input.addEventListener('change', apply);
+        save(); paint(); drawBar(); renderPreview();
+      });
       list.appendChild(row);
     });
     area.appendChild(list);
+    drawBar();
     area.insertAdjacentHTML('beforeend', '<p class="fixed-note">Enter fixed amounts for anyone — the rest of the bill is split equally among the others. Amounts can be ₹0 or more.</p>');
   }
   renderPreview();
@@ -527,6 +890,96 @@ async function showQr(box, link) {
 // ---------- STEP 4 result ----------
 $('#upiId').addEventListener('input', e => { S.upi = e.target.value.trim(); save(); renderResult(); });
 
+// ---------- saved bills ----------
+// A copy of the bill, kept in this browser under its own key. Saving twice updates the same
+// entry; the bill on screen is never removed by opening, renaming or deleting a saved one.
+function persistBook() { writeBook(window.localStorage, book); }
+
+function renderBills() {
+  $('#billsCount').textContent = String(book.bills.length);
+  const box = $('#billsPanel');
+  box.innerHTML = '';
+  if (bookIsEmpty(book)) {
+    box.innerHTML = '<p class="hint small">Nothing saved yet. “Save bill” keeps this bill here, in this browser.</p>';
+    return;
+  }
+  book.bills.forEach(entry => {
+    const meta = billMeta(entry.bill);
+    const row = el('div', { class: 'bill-item' });
+    row.innerHTML = `
+      <input class="bill-name" value="${escapeHtml(entry.name)}" maxlength="40" aria-label="name of the saved bill ${escapeHtml(entry.name)}" />
+      <span class="bill-meta">${meta.people} ${meta.people === 1 ? 'person' : 'people'} · ${inr(meta.total)}${meta.payments ? ` · ${meta.payments} payment${meta.payments === 1 ? '' : 's'} marked` : ''}${savedWhen(entry.savedAt) ? ` · saved ${savedWhen(entry.savedAt)}` : ''}</span>
+      <span class="bill-acts"></span>`;
+    const acts = row.querySelector('.bill-acts');
+    acts.appendChild(btn('btn btn-small btn-primary', 'Open', () => openSaved(entry.id)));
+    acts.appendChild(btn('btn btn-small btn-ghost', 'Delete', () => {
+      if (row.dataset.confirm !== '1') {
+        row.dataset.confirm = '1';
+        toast('Tap Delete again to remove this saved bill');
+        return;
+      }
+      book = deleteBill(book, entry.id);
+      persistBook();
+      if (S.billId === entry.id) { S.billId = ''; save(); }
+      renderBills();
+      toast('Saved bill deleted from this device');
+    }));
+    row.querySelector('.bill-name').addEventListener('change', (e) => {
+      book = renameBill(book, entry.id, e.target.value);
+      persistBook();
+      const renamed = findBill(book, entry.id);
+      e.target.value = renamed ? renamed.name : e.target.value;
+      renderBills();
+      toast('Renamed');
+    });
+    box.appendChild(row);
+  });
+}
+
+// Open a saved bill into the app. A bill on screen that has never been saved would be lost, so
+// that takes a second tap.
+function openSaved(id) {
+  const entry = findBill(book, id);
+  if (!entry) { toast('That saved bill is not here any more'); renderBills(); return; }
+  const hasWork = S.items.length > 0 || S.people.length > 0;
+  const unsaved = hasWork && !S.billId && S.billId !== id;
+  if (unsaved && pendingOpen !== id) {
+    pendingOpen = id;
+    toast('The bill on screen is not saved — tap Open again to replace it');
+    return;
+  }
+  pendingOpen = '';
+  S = billFromSaved(entry);
+  save();
+  $('#billTitle').value = S.title;
+  renderItems();
+  renderPeople();
+  setStep([1, 2, 3, 4].includes(S.step) ? S.step : 4);
+  toast(`Opened “${entry.name}”`);
+}
+
+$('#btnSaveBill').addEventListener('click', () => {
+  const res = saveBill(book, { id: S.billId, name: S.title, bill: S });
+  book = res.book;
+  persistBook();
+  S.billId = res.id;
+  save();
+  const name = cleanBillName(S.title);
+  const note = $('#savedNote');
+  note.hidden = false;
+  note.textContent = `Saved “${name}” on this device`;
+  renderBills();
+  renderResult();
+  toast(res.created ? `Saved “${name}” on this device` : `Updated “${name}”`);
+});
+
+$('#btnOpenBills').addEventListener('click', () => {
+  const box = $('#billsPanel');
+  box.hidden = !box.hidden;
+  $('#btnOpenBills').setAttribute('aria-expanded', String(!box.hidden));
+  if (!box.hidden) renderBills();
+});
+
 function currentSplit() { return computeSplit(splitArgs()); }
 
 function currentModel() {
@@ -574,24 +1027,108 @@ function shareCard(c, idx) {
   return card;
 }
 
-// A settlement transfer — who pays whom, with a pay link to the receiver.
+// A settlement transfer — who pays whom, with a pay link to the receiver and, below it, what has
+// actually been paid back so far. The pay link, the QR and the reminder always carry only what is
+// still owed, so a part payment is never asked for twice.
 function transferRow(t) {
+  const st = transferStatus(t, S.payments);
+  // with no payment recorded the transfer itself is used, so its links are exactly as before
+  const left = st.remaining <= 0 ? null : (st.paid > 0 ? withRemaining(t, S.payments) : t);
+  const item = el('div', { class: 'settle-item st-' + st.status });
   const row = el('div', { class: 'settle-row' });
   row.innerHTML = `
     <span class="settle-text"><b>${escapeHtml(t.from.name)}</b> pays <b>${escapeHtml(t.to.name)}</b> <b class="settle-amt">${inr(t.amount)}</b></span>
     <span class="settle-actions"></span>
     <div class="qr-box" hidden></div>`;
   const acts = row.querySelector('.settle-actions');
-  if (t.upiLink) {
-    acts.appendChild(el('a', { class: 'btn btn-primary btn-small', href: t.upiLink }, 'Pay via UPI'));
-    acts.appendChild(btn('btn btn-ghost btn-small', 'QR', () => showQr(row.querySelector('.qr-box'), t.upiLink)));
-    acts.appendChild(btn('btn btn-ghost btn-small', 'Copy link', async () => { await copyText(t.payUrl); toast('Pay link copied — paste it anywhere'); }));
-  } else {
+  if (left && left.upiLink) {
+    acts.appendChild(el('a', { class: 'btn btn-primary btn-small', href: left.upiLink }, 'Pay via UPI'));
+    acts.appendChild(btn('btn btn-ghost btn-small', 'QR', () => showQr(row.querySelector('.qr-box'), left.upiLink)));
+    acts.appendChild(btn('btn btn-ghost btn-small', 'Copy link', async () => { await copyText(left.payUrl); toast('Pay link copied — paste it anywhere'); }));
+    // the link is on screen too, so it can be read out or typed without a tap
+    row.appendChild(el('code', { class: 'pay-link' }, left.payUrl));
+  } else if (st.status !== 'paid') {
     acts.appendChild(btn('btn btn-ghost btn-small', t.to.upi ? `Fix ${t.to.name}'s UPI ID` : `Add ${t.to.name}'s UPI ID`, () => focusUpi(t.to.name)));
   }
-  const remind = el('a', { class: 'btn btn-ghost btn-small', target: '_blank', rel: 'noopener', href: whatsappUrl(transferMessage(t, S.title)) }, 'Remind');
-  acts.appendChild(remind);
-  return row;
+  if (left) {
+    // the reminder asks for what is left, never for the whole share again
+    acts.appendChild(el('a', { class: 'btn btn-ghost btn-small', target: '_blank', rel: 'noopener', href: whatsappUrl(transferMessage(left, S.title)) }, 'Remind'));
+  } else {
+    acts.appendChild(el('span', { class: 'hint small' }, 'Paid in full — nothing left to ask for.'));
+  }
+  item.appendChild(row);
+  item.appendChild(paymentBlock(t, st));
+  return item;
+}
+
+// What has been paid back on one transfer, and the boxes to record another payment.
+// Everything here is typed in by hand: nothing checks that the money moved.
+function paymentBlock(t, st) {
+  const box = el('div', { class: 'pay-track' });
+  const head = el('div', { class: 'pay-head' });
+  head.appendChild(el('span', { class: 'pay-status ' + st.status }, statusText(st)));
+  if (st.changed) head.appendChild(el('span', { class: 'pay-changed' }, 'the bill changed after this was recorded — recalculated'));
+  box.appendChild(head);
+
+  if (st.entries.length) {
+    const list = el('ul', { class: 'pay-entries' });
+    st.entries.forEach(e => {
+      const when = dateLabel(e.date);
+      list.appendChild(el('li', { class: 'pay-entry' }, `${when ? when + ' — ' : ''}${inr(e.amount)}`));
+    });
+    box.appendChild(list);
+  }
+
+  const acts = el('div', { class: 'pay-add' });
+  if (st.status !== 'paid') {
+    const amount = el('input', {
+      class: 'pay-input', inputmode: 'decimal', autocomplete: 'off',
+      placeholder: `₹ up to ${inr(st.remaining)}`,
+      'aria-label': `amount paid by ${t.from.name} to ${t.to.name}`,
+    });
+    const date = el('input', {
+      class: 'pay-date', type: 'date', value: todayISO(),
+      'aria-label': `date of the payment from ${t.from.name} to ${t.to.name}`,
+    });
+    acts.appendChild(amount);
+    acts.appendChild(date);
+    acts.appendChild(btn('btn btn-small btn-primary', st.entries.length ? 'Add another payment' : 'Add payment', () => {
+      const res = addPayment(S.payments, t, { amount: amount.value, date: date.value });
+      if (!res.ok) { toast(res.error); return; }
+      S.payments = res.payments; save(); renderResult();
+      const now = transferStatus(t, S.payments);
+      toast(`${t.from.name} paid ${inr(res.entry.amount)} — ${now.remaining > 0 ? inr(now.remaining) + ' left' : 'paid in full'}`);
+    }));
+    acts.appendChild(btn('btn btn-small btn-ghost', 'Mark fully paid', () => {
+      const res = markFullyPaid(S.payments, t, { date: date.value });
+      if (!res.ok) { toast(res.error); return; }
+      S.payments = res.payments; save(); renderResult();
+      toast(`${t.from.name} marked as paying the rest — ${inr(res.entry.amount)}`);
+    }));
+  }
+  if (st.entries.length) {
+    acts.appendChild(btn('btn btn-small btn-ghost', 'Undo', () => {
+      const res = undoPayment(S.payments, t);
+      if (!res.ok) { toast(res.error); return; }
+      S.payments = res.payments; save(); renderResult();
+      toast(`Undone — ${inr(res.removed.amount)} is owed again`);
+    }));
+  }
+  box.appendChild(acts);
+  return box;
+}
+
+// The settlement as a whole: how much of it has been paid back, and the hand-typed warning.
+function renderPayTotals(transfers, model) {
+  const totals = billTotals(transfers, S.payments);
+  const box = $('#payTotals');
+  box.hidden = false;
+  box.className = 'pay-totals' + (totals.allPaid ? ' all-paid' : '');
+  box.textContent = totalsText(totals);
+  const changed = paymentsChangedWarning(model.transfers, S.payments);
+  if (changed) box.appendChild(el('p', { class: 'pay-warn' }, changed));
+  $('#payNote').hidden = false;
+  $('#payNote').textContent = PAY_NOTE;
 }
 
 function focusUpi(name) {
@@ -623,6 +1160,38 @@ function askNote(model) {
   return out.join('\n');
 }
 
+// The receivers, with the UPI ID each one needs. This is the one place the app asks for it in
+// the settlement, and it says plainly what is missing until it is there.
+function renderReceiverUpi(model) {
+  const box = $('#receiverUpi');
+  const rows = model ? receiverUpiRows(model) : [];
+  box.innerHTML = '';
+  if (!rows.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const head = el('p', { class: 'recv-head' }, rows.length === 1
+    ? 'UPI ID needed to receive the money — the pay link and QR are built from it.'
+    : 'UPI IDs needed to receive the money — each pay link and QR is built from the receiver’s own ID.');
+  box.appendChild(head);
+  rows.forEach(r => {
+    const row = el('div', { class: 'recv-row' + (r.missing ? ' missing' : '') });
+    row.innerHTML = `<span class="recv-who"><span class="avatar" style="background:${r.person.color}">${escapeHtml(initial(r.person.name))}</span>
+      <b>${escapeHtml(r.person.name)}</b> <span class="recv-amt">receives ${inr(r.amount)}</span></span>
+      <input class="recv-upi" inputmode="email" autocomplete="off" placeholder="name@bank — required"
+        value="${escapeHtml(r.upi)}" aria-label="UPI ID for ${escapeHtml(r.person.name)}, required to receive money" />
+      <span class="recv-note">${r.missing ? (r.typedInvalid ? 'That does not look like a UPI ID — format: name@bank. No pay link until it is fixed.' : 'Missing — no pay link or QR for this person yet.') : 'Saved — used for this person only.'}</span>`;
+    const input = row.querySelector('.recv-upi');
+    input.addEventListener('change', (e) => {
+      const v = e.target.value.trim();
+      if (v && !UPI_RE.test(v)) toast('That UPI ID doesn\'t look right — format: name@bank');
+      const person = S.people.find(x => x.id === r.person.id);
+      if (person) person.upi = v;
+      save(); renderResult();
+      if (v && UPI_RE.test(v)) toast(`${r.person.name} will receive on ${v}`);
+    });
+    box.appendChild(row);
+  });
+}
+
 function renderResult() {
   $('#upiId').value = S.upi;
   const r = currentSplit();
@@ -650,6 +1219,7 @@ function renderResult() {
     // Payments are entered and add up: only the settlement transfers are shown and shared.
     $('#settleSummary').textContent = model.who.text;
     $('#resultSettle').hidden = false;
+    renderReceiverUpi(model);
     if (model.transfers.length) {
       model.transfers.forEach(t => $('#settleList').appendChild(transferRow(t)));
       const n = model.transfers.length;
@@ -657,9 +1227,13 @@ function renderResult() {
     } else {
       $('#settleList').appendChild(el('p', { class: 'settle-done' }, 'All settled — nobody owes anything.'));
     }
+    renderPayTotals(model.transfers, model);
     const extra = upiNote(model);
     if (extra) $('#settleList').appendChild(el('p', { class: 'hint small' }, extra));
   } else {
+    renderReceiverUpi(null);
+    $('#payTotals').hidden = true;
+    $('#payNote').hidden = true;
     // Before anyone has said who paid — or while the amounts paid do not add up —
     // each share is listed. Nobody is asked to pay any UPI ID here: a card only carries a link
     // made out to the card holder himself, with his own UPI ID.
@@ -701,15 +1275,43 @@ function renderResult() {
     }
   }
 
-  // share the summary (follows the phase: question, blocked note, or settlement transfers)
-  const text = summaryText(model);
+  // share the summary (follows the phase: question, blocked note, or settlement transfers).
+  // A settlement with a missing receiver UPI ID goes out with a payment that has no link, so
+  // the first tap warns and the second one shares anyway.
+  const shareModel = applyRemaining(model, S.payments);
+  const text = summaryText(shareModel);
+  // a warning about a missing UPI ID only matters for a payment that is still to be made
+  const leftTransfers = shareModel.phase === 'settle' ? shareModel.transfers : [];
+  const warn = shareModel.phase === 'settle'
+    ? (leftTransfers.length && leftTransfers.some(t => !t.upiLink) ? shareBlockWarning(model) : '')
+    : shareBlockWarning(model);
   const all = el('div', { class: 'result-card' });
   all.style.gridColumn = '1 / -1';
   all.innerHTML = `<div class="rc-head"><b>Send the full summary</b></div>`;
   const allActs = el('div', { class: 'rc-actions' });
-  allActs.appendChild(el('a', { class: 'btn btn-primary', target: '_blank', rel: 'noopener', href: whatsappUrl(text) }, 'Share on WhatsApp'));
-  allActs.appendChild(btn('btn btn-ghost', 'Copy summary', async () => { await copyText(text); toast('Summary copied'); }));
+  const warnLine = el('p', { class: 'share-warn', hidden: !warn }, warn || '');
+  const shareBtn = el('a', { class: 'btn btn-primary', target: '_blank', rel: 'noopener', href: whatsappUrl(text) }, 'Share on WhatsApp');
+  const copyBtn = el('button', { class: 'btn btn-ghost', type: 'button' }, 'Copy summary');
+  const armWarning = () => {
+    if (!warn) return false;
+    if (all.dataset.warned === '1') return false;
+    all.dataset.warned = '1';
+    warnLine.hidden = false;
+    shareBtn.textContent = 'Share anyway';
+    copyBtn.textContent = 'Copy anyway';
+    toast('A pay link is missing — check the UPI IDs before sharing');
+    return true;
+  };
+  shareBtn.addEventListener('click', (e) => { if (armWarning()) e.preventDefault(); });
+  copyBtn.addEventListener('click', async () => {
+    if (armWarning()) return;
+    await copyText(text);
+    toast('Summary copied');
+  });
+  allActs.appendChild(shareBtn);
+  allActs.appendChild(copyBtn);
   all.appendChild(allActs);
+  all.appendChild(warnLine);
   wrap.appendChild(all);
 
   // who paid (always available — it is how the result moves from shares to settlement)
@@ -748,7 +1350,9 @@ function paidRow(p, r, paying) {
   const row = document.createElement('div');
   row.className = 'paid-row';
   const upiBox = `<input class="paid-upi" placeholder="UPI ID to receive money" value="${escapeHtml(p.upi || '')}" aria-label="UPI ID of ${escapeHtml(p.name)}" autocomplete="off" />`;
-  // before anybody has said who paid, an own UPI ID is only asked of whoever receives the money
+  // before anybody has said who paid, an own UPI ID is only asked of whoever receives the money.
+  // Once the amounts are in, this row keeps the box it had, and the receiver block above asks
+  // every receiver for the ID it needs — both write the same person's UPI ID.
   const askUpi = paying || (r.receivers || []).some(x => x.id === p.id);
   row.innerHTML = `
     <span class="paid-who"><span class="avatar" style="background:${p.color}">${escapeHtml(initial(p.name))}</span><span class="paid-name">${escapeHtml(p.name)}</span></span>
@@ -831,7 +1435,8 @@ $('#btnSpeakResult').addEventListener('click', () => {
 
 $('#btnNew').addEventListener('click', () => {
   const upi = S.upi;
-  S = emptyState(); S.upi = upi;
+  S = emptyState(); S.upi = upi; S.billId = '';
+  $('#savedNote').hidden = true;
   $('#billTitle').value = 'Bill';
   $('#billText').value = '';
   save(); renderItems(); renderPeople(); setStep(1);
@@ -843,6 +1448,7 @@ function init() {
   load();
   $('#billTitle').value = S.title || 'Bill';
   renderItems(); renderPeople();
+  renderBills();
   setStep(S.items.length ? Math.min(S.step || 1, 4) : 1);
   const io = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
   $$('.reveal').forEach(node => io.observe(node));
@@ -850,6 +1456,9 @@ function init() {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 }
-window.__hs = true; window.__hsStateVersion = STATE_V; window.__hsStorageKey = STORAGE_KEY;
+window.__hs = true;
+// A small seam for the browser tests in tests/: they drive the real photo path with a Blob and a
+// replaced on-device reader, because jsdom has no canvas, no camera and no Tesseract.
+window.__hsPhoto = { read: runOcr, pick: pickPhoto, setDeviceReader: (fn) => { deviceReader = fn; } }; window.__hsStateVersion = STATE_V; window.__hsStorageKey = STORAGE_KEY;
 try { sessionStorage.removeItem('hsr'); } catch {}
 init();

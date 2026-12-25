@@ -77,6 +77,13 @@ const TIME_RE = /\b\d{1,2}:\d{2}\b/;
 const SUBTOTAL_RE = /\bsub[\s-]*tot(al)?\b/i;
 const TOTAL_RE = /^(grand\s*total|total\s*amount|total|kul|amount\s*payable|net\s*total|bill\s*amount|balance\s*due)\b/i;
 const EXTRA_RE = /\b(gst|cgst|sgst|vat|tax|service\s*charge|service|packaging|packing|delivery|tip|discount|round\s*off|roundoff)\b/i;
+// the word "total" anywhere on a line: "Mode: Cash Total 346" is the bill total, not an item
+const TOTAL_WORD_RE = /\btotal\b/i;
+// a rate printed with a percent sign — "CGST 2.5%" is a rate, never an amount
+const PCT_RE = /\d(?:[\d,]*\.?\d*)?\s*%/;
+// footer / header text a bill prints: never an item
+const FOOTER_RE = /^(thank\s*you|thanks|visit\s*again|please\s*visit|cashier|steward|waiter|server|captain|mode\s*[:\-]?\s*(cash|card|upi|online)|payment\s*mode|customer\s*(copy|name)|duplicate\s*copy|\*+)\b/i;
+const CONTACT_RE = /\b(?:ph|phone|mob|mobile|tel|contact|gstin|fssai|invoice|inv|bill\s*no|table|token)\b/i;
 
 // a printed or spoken money amount: never negative
 function toMoney(s) {
@@ -89,9 +96,61 @@ const NEG_AMOUNT_RE = /[-−]\s*\d/;
 const round2 = (n) => Math.round(n * 100) / 100;
 const tidy = (n) => round2(n * 1000) / 1000;   // drops float noise from total / qty, keeps clean 3-decimal unit prices
 
+/**
+ * numbersOnLine(norm) — every amount on a line, in order, with a rate written as a percentage
+ * left out. "CGST 2.5% 8.25" has one amount (8.25) and one rate; "SGST 8.25 2.5%" the same.
+ * This is what stops a rate from ever being charged as money.
+ */
+export function numbersOnLine(norm) {
+  const re = /([-\u2212]\s*)?\d[\d,]*(?:\.\d+)?\s*%?/g;
+  const out = [];
+  let m;
+  while ((m = re.exec(String(norm))) !== null) {
+    if (/%/.test(m[0])) continue;                       // a rate, not an amount
+    // the sign is read from the line, not from the number: "-50" is the amount 50 written negative
+    const v = toMoney(m[0].replace(/%/g, '').replace(/^\s*[-\u2212]\s*/, ''));
+    if (v != null) out.push(v);
+  }
+  return out;
+}
+
+/**
+ * isItemHeaderLine(norm) — the table header a printed bill puts above its items:
+ * "Item Price Qty Total", "ITEM QTY RATE AMOUNT", "S.No Description Rate Qty Amount".
+ * When a bill has one, only the lines between it and Sub Total / Total are items.
+ */
+export function isItemHeaderLine(norm) {
+  const words = String(norm).toLowerCase().replace(/[^a-z%\s]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 9) return false;
+  const nameCol = words.some(w => ['item', 'items', 'description', 'particulars', 'product', 'menu', 'name'].includes(w));
+  const cols = ['price', 'rate', 'qty', 'quantity', 'amount', 'total'].filter(c => words.some(w => w === c || w === c + 's'));
+  return nameCol && cols.length >= 2;
+}
+
+/**
+ * headerColumns(norm) — the column order of a printed table header, so a row can be read column by
+ * column instead of by guessing which number is the quantity: "Item Price Qty Total" and
+ * "Item Qty Rate Amount" print the same three numbers in a different order.
+ */
+export function headerColumns(norm) {
+  const words = String(norm).toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const cols = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (['item', 'items', 'description', 'particulars', 'product', 'menu', 'of', 'the'].includes(w)) cols.push('name');
+    else if (['price', 'rate'].includes(w)) cols.push('price');
+    else if (['qty', 'quantity', 'qnty', 'nos'].includes(w)) cols.push('qty');
+    else if (['total', 'amount', 'amt', 'value'].includes(w)) cols.push('total');
+    else if (['s', 'sno', 'sr', 'sl', 'slno', 'sno.', 'srno'].includes(w) && !(w === 's' && words[i + 1] === 'no')) cols.push('sno');
+  }
+  return cols;
+}
+
+const isAmountOnlyLine = (norm) => /^[\s\d.,:;=_\-\u2212\u20b9()]*$/.test(norm) && /\d/.test(norm);
+
 // Parse one line like "2 Paneer Tikka 240", "Paneer Tikka x2 240", "PANEER TIKKA 120.00"
 // The printed number is the line total; the returned price is the UNIT price (total / qty).
-export function parseBillLine(raw) {
+export function parseBillLine(raw, cols) {
   let line = raw.replace(CLEAN_RE, ' ').replace(/\s+/g, ' ').trim();
   if (!line) return null;
   // a number written with a minus sign is not a valid price ("Thali -5", "-5 Thali"):
@@ -109,13 +168,70 @@ export function parseBillLine(raw) {
   const nums = (line.match(/\d[\d,]*(\.\d+)?/g) || []).map(toMoney).filter(n => n != null);
   if (!nums.length) return { name: titleCase(line), qty: 1, price: null, conf: 'low' };
 
-  let qty = 1, unit = null, total = null;
+  let qty = 1, unit = null, total = null, mismatch = false, byColumn = false;
+
+  // a printed header gives the column order: read the row position by position
+  const kinds = Array.isArray(cols) ? cols.filter(k => k !== 'name') : [];
+  if (kinds.length) {
+    let row = nums.slice();
+    // a serial number in front of the first column is not a price
+    if (row.length === kinds.length + 1 && row[0] <= 99) row = row.slice(1);
+    if (row.length === kinds.length) {
+      byColumn = true;
+      qty = 1;
+      kinds.forEach((k, idx) => {
+        if (k === 'price') unit = row[idx];
+        else if (k === 'qty') qty = Math.max(1, Math.round(row[idx]));
+        else if (k === 'total') total = row[idx];
+      });
+      if (total == null && unit != null) total = round2(unit * qty);
+      // the printed price and the printed line total must agree with the quantity.
+      // When they do not, one of them was misread (typically the ₹, read as a 2): the line total
+      // is the number the bill is built on, so it is kept and the line is marked for a look.
+      if (unit != null && total != null && Math.abs(unit * qty - total) >= 1) {
+        // the columns do not add up. Either the row was printed in another order, or one number
+        // was misread. First ask whether the row's own numbers can make the printed line total
+        // (3, 50, 150 → 3 × 50 = 150): a real answer, not a guess. If none can, the line total
+        // stands, the quantity stays as printed, and the line is flagged for a look.
+        const others = row.filter((_, idx) => kinds[idx] !== 'total');
+        let fixed = null;
+        for (const a of others) for (const b of others) {
+          if (a === b || fixed) continue;
+          if (Number.isInteger(a) && a >= 1 && a <= 30 && Math.abs(b * a - total) < 1) fixed = { qty: a, unit: b };
+        }
+        if (fixed) { qty = fixed.qty; unit = fixed.unit; } else { mismatch = true; unit = null; }
+      }
+      // a quantity of 50 is a price: two columns the other way round, and the row still adds up
+      if (total != null && unit != null && (!Number.isInteger(qty) || qty > 30)
+        && Number.isInteger(unit) && unit >= 1 && unit <= 30 && Math.abs(unit * qty - total) < 1) {
+        const swap = qty; qty = unit; unit = swap;
+      }
+      if (unit == null && total != null) unit = null;
+    }
+  }
   const qtyLead = line.match(/^(\d{1,2})\s*[x×]?\s+(?=[a-zA-Z\u0900-\u097F])/i);
   const xMul = line.match(/[x×]\s*(\d{1,2})\b/i);
 
-  if (nums.length >= 3 && nums[0] <= 30 && Math.abs(nums[0] * nums[1] - nums[2]) < 1.5) {
+  if (byColumn) {
+    // decided above, column by column
+  } else if (nums.length >= 3 && nums[0] <= 30 && Math.abs(nums[0] * nums[1] - nums[2]) < 1.5) {
     // "2 chai 20 40" — explicit qty × unit (= line total)
     qty = nums[0]; unit = nums[1];
+  } else if (nums.length >= 3 && nums.slice(0, -1).some((a, i, arr) => arr.some((b, j) => j > i && Math.abs(a * b - nums[nums.length - 1]) < 1))) {
+    // no header, but the numbers multiply up: "Butter Naan 50 3 150" is 3 × ₹50 —
+    // the quantity is the small whole number of the pair, the other one the price
+    const lineTotal = nums[nums.length - 1];
+    let found = null;
+    nums.slice(0, -1).forEach((a, i, arr) => arr.slice(i + 1).forEach(b => {
+      if (found || Math.abs(a * b - lineTotal) >= 1) return;
+      const aQty = Number.isInteger(a) && a >= 1 && a <= 30;
+      const bQty = Number.isInteger(b) && b >= 1 && b <= 30;
+      if (aQty && !bQty) found = { qty: a, unit: b };
+      else if (bQty && !aQty) found = { qty: b, unit: a };
+      else if (aQty && bQty) found = { qty: a, unit: b };
+    }));
+    if (found) { qty = found.qty; unit = found.unit; total = lineTotal; }
+    else { total = lineTotal; }
   } else if (xMul) {
     // "Butter Naan x4 240" — the x-number is the qty, the other number is the line total
     qty = parseInt(xMul[1], 10);
@@ -126,7 +242,14 @@ export function parseBillLine(raw) {
   } else if (qtyLead) {
     // "2 Paneer Tikka 240" — leading number is the qty, trailing number is the line total
     qty = parseInt(qtyLead[1], 10);
-    if (nums.length >= 2) total = nums[nums.length - 1];
+    if (nums.length >= 2) {
+      total = nums[nums.length - 1];
+      // a number printed between the quantity and the line total is a unit price: it must
+      // multiply up to that total. "3 250 150" is 3 × 250 = 750, not 150 — the ₹ was misread
+      // as a digit, or the columns did not line up. Keep the total and mark the line, never guess.
+      const middles = nums.slice(1, -1);
+      if (middles.length && !middles.some(m => Math.abs(m * qty - total) < 1)) mismatch = true;
+    }
     // "2 Chai" with no price -> qty known, price unknown
   } else {
     total = nums[nums.length - 1];
@@ -139,14 +262,21 @@ export function parseBillLine(raw) {
     .replace(/\b(rs\.?|inr|rupees|rupaye|\/-)\b/gi, ' ')
     .replace(/\s+/g, ' ').trim();
   if (!namePart) return null;
-  return { name: titleCase(namePart), qty, price, conf: price == null ? 'low' : 'ok' };
+  const out = { name: titleCase(namePart), qty, price, conf: price == null || mismatch ? 'low' : 'ok' };
+  if (mismatch) out.flag = 'price × qty ≠ line total';
+  return out;
 }
 
-// Full bill text -> { items, billTotal, extras, ignored }
+// Full bill text -> { items, billTotal, extras, ignored, printedSubtotal }
+//
+// A printed bill is a table with a life of its own around it: shop name, GSTIN, invoice number,
+// table and date, a header row, the items, Sub Total, the taxes, a round-off, then the total —
+// often printed as "Mode: Cash Total 346" — and a thank-you line. Only the lines between the
+// item header row and Sub Total / Total are items. Everything else is read for its meaning
+// (a total, a charge) or ignored, never guessed into a line the user has to delete.
 export function parseBillText(text) {
-  const items = [], ignored = [];
-  let billTotal = null;
-  const extras = [];
+  const items = [], ignored = [], extras = [];
+  let billTotal = null, printedSubtotal = null;
   const rawLines = String(text).split(/\n+/);
   const lines = [];
   for (const rl of rawLines) {
@@ -156,33 +286,74 @@ export function parseBillText(text) {
       lines.push(...parts);
     } else lines.push(rl);
   }
-  for (const raw of lines) {
-    const line = raw.trim();
+  const norms = lines.map(l => l.replace(CLEAN_RE, ' ').trim());
+
+  // the table: the header row, and the line that closes it
+  const headIdx = norms.findIndex(n => isItemHeaderLine(n));
+  let sectionEnd = Infinity;
+  if (headIdx >= 0) {
+    for (let i = headIdx + 1; i < norms.length; i++) {
+      const n = norms[i];
+      if (SUBTOTAL_RE.test(n) || TOTAL_WORD_RE.test(n) || TOTAL_RE.test(n)) { sectionEnd = i; break; }
+    }
+  }
+  const itemZone = (i) => headIdx < 0 || (i > headIdx && i < sectionEnd);
+  const cols = headIdx >= 0 ? headerColumns(norms[headIdx]) : null;
+
+  // a charge whose amount wrapped onto the line below it — "CGST 2.5%" / "8.25"
+  let pending = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
     if (!line) continue;
-    const norm = line.replace(CLEAN_RE, ' ').trim();
+    const norm = norms[i];
+    if (i === headIdx) { ignored.push(line); continue; }
     if (NOISE_RE.test(norm) || DATE_RE.test(norm) || TIME_RE.test(norm)) { ignored.push(line); continue; }
-    if (SUBTOTAL_RE.test(norm)) { ignored.push(line); continue; } // "Sub Total" is not an item and not the final total
-    const nums = (norm.match(/\d[\d,]*(\.\d+)?/g) || []).map(toMoney).filter(n => n != null);
+    // a line that is nothing but a rate — the "%" half of a charge printed on its own line
+    if (PCT_RE.test(norm) && !/[a-zA-Z\u0900-\u097F]/.test(norm.replace(/%/g, ''))) { ignored.push(line); continue; }
+    if (pending && !/[a-zA-Z\u0900-\u097F]{2,}/.test(norm)) {
+      const only = numbersOnLine(norm);
+      if (!only.length) { ignored.push(line); continue; }
+    }
+
+    // the amount of the charge above, on its own line
+    if (pending && isAmountOnlyLine(norm)) {
+      const ns = numbersOnLine(norm);
+      if (ns.length) { extras.push({ label: pending.label, amount: chargeAmount(pending.label, ns[ns.length - 1], NEG_AMOUNT_RE.test(norm)) }); pending = null; ignored.push(line); continue; }
+    }
+
+    const nums = numbersOnLine(norm);
     const hasMinus = NEG_AMOUNT_RE.test(norm) && !/^\s*-\s*\d/.test(norm);
-    if (TOTAL_RE.test(norm) && nums.length) {
-      // a bill total printed with a minus sign ("Total -50") is not a valid total
+
+    if (SUBTOTAL_RE.test(norm)) {
+      // "Sub Total" is neither an item nor the final total, but it is what the table adds up to
+      if (nums.length && !hasMinus) printedSubtotal = nums[nums.length - 1];
+      ignored.push(line); continue;
+    }
+
+    if ((TOTAL_WORD_RE.test(norm) || TOTAL_RE.test(norm)) && nums.length) {
+      // "Total 346", "Grand Total: 346.00", "Mode: Cash Total 346"
       if (hasMinus) { ignored.push(line); continue; }
-      billTotal = nums[nums.length - 1]; continue;
+      billTotal = nums[nums.length - 1]; pending = null; continue;
     }
+
     if (EXTRA_RE.test(norm) && nums.length) {
-      let amount = nums[nums.length - 1];
-      const label = titleCase(norm.replace(/\d[\d,]*(\.\d+)?/g, ' ').replace(/%/g, '').replace(/[-−]/g, ' ').replace(/\s+/g, ' ').trim()) || 'Charges';
-      // a discount always reduces the bill; a minus sign is honoured only on a
-      // discount or round-off line — any other charge is never negative
-      const isDiscount = /\bdiscount\b/i.test(norm);
-      if (isDiscount) amount = -Math.abs(amount);
-      else if (hasMinus && /round\s*off|roundoff/i.test(norm)) amount = -Math.abs(amount);
-      // any other charge printed with a minus sign keeps its amount, never goes below ₹0
-      else amount = Math.abs(amount);
-      extras.push({ label, amount });
-      continue;
+      const label = chargeLabel(norm);
+      extras.push({ label, amount: chargeAmount(norm, nums[nums.length - 1], hasMinus) });
+      pending = null; continue;
     }
-    const item = parseBillLine(line);
+
+    if (EXTRA_RE.test(norm) && !nums.length) {
+      // "CGST 2.5%", "SGST @2.5%", or just "CGST" — the rate is never the amount, and the
+      // amount may be printed on either of the next lines
+      pending = { label: chargeLabel(norm) };
+      ignored.push(line); continue;
+    }
+
+    if (FOOTER_RE.test(norm) || CONTACT_RE.test(norm)) { ignored.push(line); continue; }
+    if (!itemZone(i)) { ignored.push(line); continue; }
+
+    const item = parseBillLine(line, cols);
     // a line whose price was rejected for being negative ("Thali -5", "-5 Thali") still becomes
     // an item — with no price — as long as something in it is a name. A line that is only a
     // negative amount ("-5") is not an item.
@@ -197,8 +368,8 @@ export function parseBillText(text) {
   // priced line are headers/noise (shop name etc.) — not items
   const isNegativeLine = (it) => it.price == null && NEG_AMOUNT_RE.test(it.rejectedFrom || '');
   if (items.some(it => it.price != null)) {
-    let first = items.findIndex(it => it.price != null);
-    let last = items.length - 1 - [...items].reverse().findIndex(it => it.price != null);
+    const first = items.findIndex(it => it.price != null);
+    const last = items.length - 1 - [...items].reverse().findIndex(it => it.price != null);
     const kept = [];
     items.forEach((it, idx) => {
       // the shop name above / below the priced lines is noise — but a line with a negative
@@ -210,7 +381,26 @@ export function parseBillText(text) {
     items.push(...kept);
   }
   // the marker is only used inside this function
-  return { items: items.map(({ rejectedFrom, ...it }) => it), billTotal, extras, ignored };
+  return { items: items.map(({ rejectedFrom, ...it }) => it), billTotal, printedSubtotal, extras, ignored };
+}
+
+// the label of a charge line: its words, without the numbers and the rate
+function chargeLabel(norm) {
+  const words = String(norm)
+    .replace(/\d[\d,]*(\.\d+)?/g, ' ')          // the amount and the rate
+    .replace(/%/g, ' ')
+    .replace(/[^a-zA-Z\u0900-\u097F\s]/g, ' ')    // "@", ":", "-", brackets — not part of a name
+    .replace(/\s+/g, ' ')
+    .trim();
+  return titleCase(words) || 'Charges';
+}
+
+// a charge is never below ₹0 — except a discount or a round-off, which the bill prints negative
+function chargeAmount(labelOrNorm, amount, hasMinus) {
+  const text = String(labelOrNorm || '');
+  if (/\bdiscount\b/i.test(text)) return -Math.abs(amount);
+  if (hasMinus && /round\s*off|roundoff/i.test(text)) return -Math.abs(amount);
+  return Math.abs(amount);
 }
 
 // Spoken/typed quick add: "2 paneer tikka 240, 3 butter naan 180" -> multiple items.

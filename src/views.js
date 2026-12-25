@@ -279,6 +279,8 @@ export function summaryText(model) {
   if (model.phase === 'ask') return `${head}\n\n${model.summary.question}\n\n— HisaabSplit`;
   if (model.phase === 'blocked') return `${head}\n\n${model.summary.question}\n\n— HisaabSplit`;
   if (model.summary.even) return `${head}\n\nAmounts paid match the bill total of ${inr(model.total)} — everyone has paid their share. Nothing to settle.\n\n— HisaabSplit`;
+  // every settlement payment has been marked as paid by hand: there is nothing left to ask for
+  if (model.summary.repaidAll) return `${head}\n\nEvery settlement payment has been marked as paid — nothing is left to send.\n\n— HisaabSplit`;
   // settlement: the shares for reference, then only the transfers to make, each with its own link
   return whatsappText({ title, shares: model.summary.shares, payerVpa: null, inrFmt: inr, settleLines: model.summary.settleLines });
 }
@@ -313,4 +315,161 @@ export function transferMessage(t, title, inrFmt = inr) {
 // The one place where a typed price becomes an item price — used by the add-item form.
 export function typedPrice(raw) {
   return parseNonNegative(raw);
+}
+
+// ---------------- receivers and the UPI ID each one needs ----------------
+
+/**
+ * receiverUpiRows(model) — settlement is shown: one row per person who has to receive money.
+ * Each row carries the amount coming to that person and their own UPI ID, so the screen can
+ * ask for it where it matters instead of burying it in the "who paid" rows.
+ * Returns [{ person, amount, payers, upi, valid, missing, typedInvalid }], [] before settlement.
+ */
+export function receiverUpiRows(model) {
+  if (!model || model.phase !== 'settle') return [];
+  const rows = new Map();
+  for (const t of model.transfers || []) {
+    const id = t.to.id;
+    const row = rows.get(id) || { person: t.to, amount: 0, payers: [] };
+    row.amount = Math.round((row.amount + t.amount) * 100) / 100;
+    row.payers.push(t.from.name);
+    rows.set(id, row);
+  }
+  for (const b of (model.state && model.state.balances) || []) {
+    if (b.net > 0 && !rows.has(b.person.id)) rows.set(b.person.id, { person: b.person, amount: b.net, payers: [] });
+  }
+  return [...rows.values()].map(r => {
+    const upi = String(r.person.upi == null ? '' : r.person.upi).trim();
+    const valid = UPI_RE.test(upi);
+    return { ...r, upi, valid, missing: !valid, typedInvalid: upi !== '' && !valid };
+  });
+}
+
+/**
+ * shareBlockWarning(model) — what to warn about before a summary is shared or copied, or ''.
+ * A pay link needs the receiver's own UPI ID; without it the message goes out with a payment
+ * that has no link, so the person sharing is warned first.
+ */
+export function shareBlockWarning(model) {
+  if (!model) return '';
+  if (model.clashNames && model.clashNames.length) {
+    return `${model.clashNames.join(' and ')} have entered the same UPI ID, so no pay link is made for them. Fix the UPI IDs below before sharing.`;
+  }
+  const missing = receiverUpiRows(model).filter(r => r.missing).map(r => r.person.name);
+  if (!missing.length) return '';
+  const list = missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1] : missing[0];
+  return missing.length > 1
+    ? `No UPI ID for ${list} yet, so their pay links are missing from this message. Share anyway?`
+    : `No UPI ID for ${list} yet, so the pay link is missing from this message. Share anyway?`;
+}
+
+// ---------------- what the photo read, against the printed total ----------------
+
+/**
+ * ocrReview(items, billTotal, inrFmt) — the lines a photo produced, checked against the
+ * printed bill total, with the lines that need a human marked.
+ * Returns { rows, count, sum, total, difference, matches, flagged, message }:
+ *   rows   — [{ id, name, qty, price, amount, flagged, reason }]
+ *   flagged— how many lines have no price or a ₹0 price
+ *   message— one sentence for the screen (always something to say)
+ */
+export function ocrReview(items = [], billTotal = null, inrFmt = inr) {
+  const rows = (items || []).map(it => {
+    const price = typeof it.price === 'number' && isFinite(it.price) ? it.price : null;
+    const qty = Number(it.qty) > 0 ? Number(it.qty) : 1;
+    const amount = price == null ? 0 : Math.round(price * qty * 100) / 100;
+    const flagged = price == null || price === 0;
+    return {
+      id: it.id, name: it.name, qty, price, amount, flagged,
+      reason: price == null ? 'no price read — type it in' : price === 0 ? 'price read as ₹0 — check it' : '',
+    };
+  });
+  const sum = Math.round(rows.reduce((a, r) => a + r.amount, 0) * 100) / 100;
+  const hasTotal = billTotal != null && billTotal !== '' && isFinite(Number(billTotal));
+  const total = hasTotal ? Math.round(Number(billTotal) * 100) / 100 : null;
+  const difference = total == null ? null : Math.round((total - sum) * 100) / 100;
+  const matches = difference != null && Math.abs(difference) < 1;
+  const flagged = rows.filter(r => r.flagged).length;
+  const n = rows.length;
+  const lines = `${n} ${n === 1 ? 'line' : 'lines'}`;
+  let message;
+  if (!n) message = 'Nothing was read from the photo — try a closer, straighter picture, or type the lines.';
+  else if (total == null) message = `Read ${lines} totalling ${inrFmt(sum)}. No printed total was found — check each line.`;
+  else if (matches) message = `Read ${lines} totalling ${inrFmt(sum)} — matches the bill total of ${inrFmt(total)}.`;
+  else if (difference > 0) message = `Read ${lines} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)} — ${inrFmt(difference)} unaccounted for. Fix the lines marked below.`;
+  else message = `Read ${lines} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)} — ${inrFmt(-difference)} too much. Fix the lines marked below.`;
+  return { rows, count: n, sum, total, difference, matches, flagged, message };
+}
+
+// ---------------- fixed amounts ----------------
+
+/** fixedLabel(amount, inrFmt) — the tag next to a person in fixed mode, or '' when they have none. */
+export function fixedLabel(amount, inrFmt = inr) {
+  if (amount == null || amount === '') return '';
+  const n = Number(amount);
+  if (!isFinite(n) || n < 0) return '';
+  return `fixed ${inrFmt(n)}`;
+}
+
+/**
+ * scanReview({ source, items, charges, billTotal }) — the lines a scan produced, ready to be
+ * checked and edited. It is the same arithmetic as ocrReview, with three additions the AI path
+ * needs: charges are counted in the total, every line keeps its quantity so it can be edited, and
+ * the source of the reading is named, because "read by AI" and "read on your device" are not the
+ * same promise.
+ * rows: [{ id, name, qty, unitPrice, lineTotal, flagged, reason }]
+ * charges: [{ id, label, amount }]
+ */
+export function scanReview({ source = 'ai', items = [], charges = [], billTotal = null } = {}, inrFmt = inr) {
+  const rows = (items || []).map(it => {
+    const qty = Number(it.qty) > 0 ? Number(it.qty) : 1;
+    const lineTotal = it.lineTotal == null || it.lineTotal === '' ? null : Number(it.lineTotal);
+    const amount = lineTotal == null || !isFinite(lineTotal) ? 0 : Math.round(lineTotal * 100) / 100;
+    // the reader marks a line it could not make add up (a price and a quantity that do not
+    // multiply to the printed line total); it stays marked here until someone edits it
+    const doubtful = it.flag || (it.conf === 'low' && amount !== 0);
+    const flagged = lineTotal == null || !isFinite(lineTotal) || amount === 0 || Boolean(it.flag);
+    return {
+      id: it.id,
+      name: it.name,
+      qty,
+      lineTotal: amount,
+      unitPrice: amount === 0 ? null : Math.round((amount / qty) * 1000) / 1000,
+      flagged,
+      reason: lineTotal == null || !isFinite(lineTotal)
+        ? 'no amount read — type it in'
+        : amount === 0 ? 'read as ₹0 — check it'
+          : it.flag ? `${it.flag} — check it`
+            : doubtful ? 'check this line' : '',
+    };
+  });
+  const chargeRows = (charges || []).map(c => ({
+    id: c.id,
+    label: c.label,
+    amount: Math.round((Number(c.amount) || 0) * 100) / 100,
+  }));
+  const itemsSum = Math.round(rows.reduce((a, r) => a + r.lineTotal, 0) * 100) / 100;
+  const chargesSum = Math.round(chargeRows.reduce((a, c) => a + c.amount, 0) * 100) / 100;
+  const sum = Math.round((itemsSum + chargesSum) * 100) / 100;
+  const hasTotal = billTotal != null && billTotal !== '' && isFinite(Number(billTotal));
+  const total = hasTotal ? Math.round(Number(billTotal) * 100) / 100 : null;
+  const difference = total == null ? null : Math.round((total - sum) * 100) / 100;
+  const matches = difference != null && Math.abs(difference) < 1;
+  const flagged = rows.filter(r => r.flagged).length;
+  const n = rows.length;
+  const lines = `${n} ${n === 1 ? 'line' : 'lines'}`;
+  const chargeNote = chargeRows.length
+    ? ` plus ${chargeRows.length} ${chargeRows.length === 1 ? 'charge' : 'charges'} of ${inrFmt(chargesSum)}`
+    : '';
+  let message;
+  if (!chargeRows.length) {
+    // no charges: the wording is ocrReview's, so the device reading and the AI reading of the
+    // same bill say exactly the same thing
+    message = ocrReview(rows.map(r => ({ id: r.id, name: r.name, qty: r.qty, price: r.unitPrice })), total, inrFmt).message;
+  } else if (!n) message = 'Nothing was read from the photo — try a closer, straighter picture, or type the lines.';
+  else if (total == null) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)}. No printed total was found — check each line.`;
+  else if (matches) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} — matches the bill total of ${inrFmt(total)}.`;
+  else if (difference > 0) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)} — ${inrFmt(difference)} unaccounted for. Fix the lines marked below.`;
+  else message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)} — ${inrFmt(-difference)} too much. Fix the lines marked below.`;
+  return { source, rows, charges: chargeRows, count: n, itemsSum, chargesSum, sum, total, difference, matches, flagged, message };
 }

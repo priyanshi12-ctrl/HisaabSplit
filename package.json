@@ -4,10 +4,12 @@
   "private": true,
   "description": "Bill splitting by photo, text or voice. Item-wise shares, UPI links and QR codes, all in the browser.",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/minify-css.mjs",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js"
   },

@@ -4,16 +4,27 @@
 import { makeId, repairIds } from './ids.js';
 import { parseNonNegative } from './amount.js';
 import { UPI_RE } from './upi.js';
+import { normalizePayments } from './payments.js';
 
 // Bump when the saved shape changes in a way old bills cannot survive.
 // v:3 — ids are unique per page load (older versions restarted the counter on
 // every reload and could save the same id twice) and fixed / paid amounts are
 // always non-negative numbers or blank. Older saved bills are discarded.
+// Payments and the saved-bill id were added without changing the version: a bill saved
+// before them still loads, and simply starts with no payments and no saved copy.
 export const STATE_V = 3;
 export const STORAGE_KEY = 'hisaabsplit';
 
 export function emptyState() {
-  return { v: STATE_V, title: 'Bill', items: [], extras: [], billTotal: null, people: [], mode: 'equal', fixed: {}, paid: {}, upi: '', step: 1 };
+  return {
+    v: STATE_V, title: 'Bill', items: [], extras: [], billTotal: null, people: [],
+    mode: 'equal', fixed: {}, paid: {}, upi: '', step: 1,
+    // repayments against the settlement, kept apart from `paid` (who paid the bill) —
+    // see payments.js. Keyed "fromPersonId>toPersonId".
+    payments: {},
+    // the entry in the saved-bill book this bill came from, so saving it again updates it
+    billId: '',
+  };
 }
 
 const MODES = ['equal', 'items', 'fixed'];
@@ -56,12 +67,18 @@ export function normalizeState(saved, newId = makeId) {
   S.step = [1, 2, 3, 4].includes(saved.step) ? saved.step : 1;
   if (parseNonNegative(saved.billTotal) != null && saved.billTotal !== '') S.billTotal = round2(parseNonNegative(saved.billTotal));
 
-  // work on a copy so the caller's object is not changed
+  // work on a copy so the caller's object is not changed. The person ids are noted first:
+  // repairing an id has to carry the payments filed under it along.
+  const savedPeople = Array.isArray(saved.people) ? saved.people : [];
+  const before = savedPeople.map(p => (isPlainObject(p) && typeof p.id === 'string' && p.id ? p.id : null));
   const src = repairIds({
     people: saved.people, items: saved.items, extras: saved.extras,
     fixed: saved.fixed, paid: saved.paid,
   }, newId);
   const personIds = new Set(src.people.map(p => p.id));
+  const idMap = new Map();
+  before.forEach((old, i) => { if (old != null && !idMap.has(old) && src.people[i]) idMap.set(old, src.people[i].id); });
+  const mapPersonId = (id) => (idMap.has(id) ? idMap.get(id) : (personIds.has(id) ? id : null));
 
   S.people = src.people.map(p => ({
     id: p.id,
@@ -96,6 +113,9 @@ export function normalizeState(saved, newId = makeId) {
   const paid = cleanAmounts(src.paid, personIds);
   S.fixed = fixed;
   S.paid = paid;
+  // payments keep only what belongs to people still in the bill, with an amount above zero
+  S.payments = normalizePayments(saved.payments, mapPersonId);
+  S.billId = typeof saved.billId === 'string' ? saved.billId : '';
   return S;
 }
 
