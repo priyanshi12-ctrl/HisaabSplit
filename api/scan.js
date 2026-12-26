@@ -23,7 +23,12 @@ import { SCAN_LIMITS, SCAN_PROMPT, validateScan } from '../src/scanparse.js';
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const DEFAULT_URL = 'https://api.openai.com/v1/chat/completions';
 const DEFAULT_MODEL = 'gpt-4o-mini';
-const UPSTREAM_TIMEOUT_MS = 25000;
+// Two tries, each short. Seen in the wild: roughly one scan in ten comes back with nothing at all
+// from the provider (a hung request, a 503 under load) and then answers in a second on the next
+// attempt. One silent retry inside the same function keeps that invisible to the person, and the
+// two attempts together still finish inside the browser's own 25 s wait.
+const UPSTREAM_TIMEOUT_MS = 11000;
+const UPSTREAM_ATTEMPTS = 2;
 
 // ip -> [timestamps]. Memory only, on purpose: no database, nothing to leak.
 const hits = new Map();
@@ -149,19 +154,40 @@ export default async function handler(req, res) {
     return;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-  let upstream;
-  try {
-    upstream = await fetch(cfg.url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
-      body: JSON.stringify(providerBody(cfg, image)),
-      signal: controller.signal,
-    });
-  } catch (e) {
-    clearTimeout(timer);
-    const timedOut = e && (e.name === 'AbortError' || e.name === 'TimeoutError');
+  const payloadText = JSON.stringify(providerBody(cfg, image));
+  let upstream = null;
+  let refused = null;      // a 5xx answer, kept so the reply can name its status
+  let lastError = null;
+  let timedOut = false;
+  for (let attempt = 0; attempt < UPSTREAM_ATTEMPTS && !upstream; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    try {
+      const answer = await fetch(cfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
+        body: payloadText,
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      // 4xx is the provider saying no to this request (a bad key, an image it will not take):
+      // asking again would only say no again, so it goes straight back
+      if (answer.ok || answer.status < 500) { upstream = answer; break; }
+      refused = answer;
+    } catch (e) {
+      clearTimeout(timer);
+      timedOut = !!(e && (e.name === 'AbortError' || e.name === 'TimeoutError'));
+      lastError = e;
+    }
+  }
+  if (!upstream) {
+    if (refused) {
+      let detail = '';
+      try { detail = (await refused.text()).slice(0, 400); } catch { detail = ''; }
+      console.error('scan: provider error', refused.status, detail);
+      json(502, { ok: false, code: 'upstream', error: `The scanning service refused the request (${refused.status}).` });
+      return;
+    }
     json(504, {
       ok: false,
       code: timedOut ? 'timeout' : 'network',
@@ -169,7 +195,6 @@ export default async function handler(req, res) {
     });
     return;
   }
-  clearTimeout(timer);
 
   if (!upstream.ok) {
     // the provider's message can name the key or the account — it stays in the log, not the reply
