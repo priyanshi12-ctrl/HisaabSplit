@@ -171,13 +171,37 @@ test('scan: the prompt asks for one JSON object and forbids inventing numbers', 
 // The AI path had the same bug the saved-data repair had: a round-off printed negative lost its
 // sign on the way in, which then added ₹0.50 to a bill that rounded down.
 test('scan answer: a negative round-off keeps its sign, a discount still always takes money off', () => {
-  const one = (label, amount) => validateScan(JSON.stringify({
+  const one = (label, amount, total = 200) => validateScan(JSON.stringify({
     items: [{ name: 'Thali', qty: 1, lineTotal: 200 }],
     charges: [{ label, amount }],
-    billTotal: 200,
+    billTotal: total,
   }));
   assert.equal(one('Round Off', -0.5).charges[0].amount, -0.5);
   assert.equal(one('Round Off', 0.5).charges[0].amount, 0.5, 'a positive round-off stays positive');
   assert.equal(one('Discount', 50).charges[0].amount, -50, 'a discount is always negative');
-  assert.equal(one('CGST 9%', 18).charges[0].amount, 18, 'a tax is always positive');
+  assert.equal(one('CGST 9%', 18, 218).charges[0].amount, 18, 'a tax is always positive');
+});
+
+// A pharmacy bill prints "MRP inclusive of GST" and then lists the GST underneath. The printed
+// line amounts already add up to the printed total; adding those tax lines again would overshoot
+// by exactly the tax. The bill's own arithmetic says which it is.
+test('scan answer: tax already inside the printed prices is not added a second time', () => {
+  const inclusive = validateScan(JSON.stringify({
+    items: [{ name: 'Paracetamol', qty: 2, lineTotal: 63 }, { name: 'Tablets B', qty: 1, lineTotal: 126 }, { name: 'Thermometer', qty: 1, lineTotal: 210 }],
+    charges: [{ label: 'CGST 6%', amount: 9.5 }, { label: 'SGST 6%', amount: 9.5 }],
+    billTotal: 399,
+  }));
+  assert.equal(inclusive.ok, true);
+  assert.deepEqual(inclusive.charges, [], 'the tax is inside the prices, so it is not added');
+  assert.equal(inclusive.included.length, 2, 'but it is still reported');
+  assert.equal(inclusive.sum, 399);
+  assert.equal(inclusive.mismatch, false);
+
+  const additive = validateScan(JSON.stringify({
+    items: [{ name: 'Masala Dosa', qty: 2, lineTotal: 538 }],
+    charges: [{ label: 'CGST 9%', amount: 48.42 }],
+    billTotal: 586.42,
+  }));
+  assert.equal(additive.charges.length, 1, 'tax on top of the prices still counts');
+  assert.equal(additive.mismatch, false);
 });

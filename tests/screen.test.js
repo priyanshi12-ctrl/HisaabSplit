@@ -120,3 +120,27 @@ test('screen: the photo can come from the camera or the gallery, and there is a 
   assert.equal(app.$('#ocrReview').hidden, true);
   assert.deepEqual(app.errors, []);
 });
+
+// "Next: who was there?" swapped the panel and left the viewport wherever it happened to be — the
+// page had got shorter above it, so people landed on the marketing sections. The step change now
+// brings the app card back under the sticky header.
+test('a step change brings the app card back into view, and loading the page does not', async () => {
+  const calls = [];
+  const app = await bootApp(new Map());
+  app.window.scrollTo = (...args) => { calls.push(args[0]); };
+  assert.deepEqual(calls, [], 'booting the app does not scroll anywhere');
+
+  // a bill with one line — editing the same screen must not move the page
+  app.window.document.querySelector('#itemName').value = 'Chai';
+  app.window.document.querySelector('#itemPrice').value = '20';
+  app.window.document.querySelector('#addItemForm').dispatchEvent(new app.window.Event('submit'));
+  assert.deepEqual(calls, [], 'adding an item does not scroll the page away');
+
+  app.window.document.querySelector('#toStep2').click();
+  assert.equal(calls.length, 1, 'one scroll when the step changes');
+
+  calls.length = 0;
+  app.window.document.querySelector('.ws-step[data-step="2"]').click();
+  assert.equal(calls.length, 0, 'asking for the step you are already on does not scroll');
+  assert.deepEqual(app.errors, []);
+});

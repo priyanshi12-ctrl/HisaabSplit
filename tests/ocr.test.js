@@ -5,8 +5,7 @@ import assert from 'node:assert';
 
 import {
   BILL_PSM, MAX_EDGE, CONTRAST_CLIP, otsuThreshold, cropRect, cropPhoto, progressValue,
-  scoreBillText, pickBetterReadings,
-} from '../src/ocr.js';
+  scoreBillText, pickBetterReadings, localOcrEnabled } from '../src/ocr.js';
 
 test('ocr setup: a single column of text, a capped long edge, a real threshold', () => {
   assert.equal(BILL_PSM, 4, 'a bill is one column of lines, not a uniform block');
@@ -129,4 +128,17 @@ test('crop: the progress Tesseract reports is an event, not a number', () => {
   assert.equal(progressValue(NaN), null);
   assert.equal(progressValue(5), 1, 'clamped');
   assert.equal(progressValue(-1), 0);
+});
+
+
+// The local OCR assets (public/ocr/) are gitignored, so a deployment that does not ship them used to
+// answer 404 to the probe that looks for them — a red line in the console of every scan, on every
+// phone, for a feature the deployment never had. The probe is now opt-in.
+test('ocr: the local OCR files are only probed when the build ships them', () => {
+  assert.equal(localOcrEnabled({}), false, 'a plain production build downloads from the CDN and probes nothing');
+  assert.equal(localOcrEnabled({ PROD: true }), false, 'production alone is not enough');
+  assert.equal(localOcrEnabled({ DEV: true }), true, 'the dev server has public/ocr/ on disk');
+  assert.equal(localOcrEnabled({ VITE_OCR_LOCAL: '1' }), true, 'a deployment that shipped the files says so');
+  assert.equal(localOcrEnabled({ VITE_OCR_LOCAL: '0' }), false);
+  assert.equal(localOcrEnabled(null), false, 'no env at all (node, a test) never probes');
 });

@@ -265,3 +265,49 @@ test('scan api: the provider request carries the photo and asks for nothing else
   assert.equal(answerText({}), '');
   assert.equal(answerText(null), '');
 });
+
+// One scan in ten used to come back with nothing at all from the provider and then answer in a
+// second when asked again. The function now asks twice itself, so the person never sees it.
+test('scan api: a provider that fails once is asked again, silently', async () => {
+  await withEnv({ VISION_API_KEY: KEY, SCAN_MAX_PER_WINDOW: '9', SCAN_WINDOW_MS: '60000' }, async () => {
+    resetRateLimit();
+    let n = 0;
+    const flaky = async () => {
+      n += 1;
+      if (n === 1) throw new Error('socket hang up');
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(goodAnswer) } }] }), text: async () => '' };
+    };
+    await withFetch(flaky, async () => {
+      const res = fakeRes();
+      await handler(req(), res);
+      assert.equal(res.statusCode, 200, 'the second try answered');
+      assert.equal(n, 2, 'the provider was asked exactly twice');
+    });
+
+    let m = 0;
+    resetRateLimit();
+    const downOnce = async () => {
+      m += 1;
+      if (m === 1) return { ok: false, status: 503, text: async () => 'overloaded', json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(goodAnswer) } }] }), text: async () => '' };
+    };
+    await withFetch(downOnce, async () => {
+      const res = fakeRes();
+      await handler(req(), res);
+      assert.equal(res.statusCode, 200, 'a 503 is worth one more ask');
+    });
+
+    let k = 0;
+    resetRateLimit();
+    const badKey = async () => {
+      k += 1;
+      return { ok: false, status: 400, text: async () => 'bad key', json: async () => ({}) };
+    };
+    await withFetch(badKey, async () => {
+      const res = fakeRes();
+      await handler(req(), res);
+      assert.equal(res.statusCode, 502);
+      assert.equal(k, 1, 'a 400 is not worth asking again');
+    });
+  });
+});
