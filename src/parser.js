@@ -79,6 +79,8 @@ const TOTAL_RE = /^(grand\s*total|total\s*amount|total|kul|amount\s*payable|net\
 const EXTRA_RE = /\b(gst|cgst|sgst|vat|tax|service\s*charge|service|packaging|packing|delivery|tip|discount|round\s*off|roundoff)\b/i;
 // the word "total" anywhere on a line: "Mode: Cash Total 346" is the bill total, not an item
 const TOTAL_WORD_RE = /\btotal\b/i;
+// "PAY: 1981", "Pay 1981" — the amount the shop actually wants
+const PAY_RE = /^\s*pay\b\s*[:\-]?\s*₹?\s*\d/i;
 // a rate printed with a percent sign — "CGST 2.5%" is a rate, never an amount
 const PCT_RE = /\d(?:[\d,]*\.?\d*)?\s*%/;
 // footer / header text a bill prints: never an item
@@ -397,6 +399,18 @@ export function parseBillText(text) {
       // "Sub Total" is neither an item nor the final total, but it is what the table adds up to
       if (nums.length && !hasMinus) printedSubtotal = nums[nums.length - 1];
       ignored.push(line); continue;
+    }
+
+    // "Total Qty: 9" counts what was sold, it is not what the bill costs. Reading it as the
+    // total made a ₹1,981 bill look like a ₹9 one when the real total line was too mangled by the
+    // on-device reader to be recognised.
+    if (/\b(qty|qnty|quantity|quantities|items?|pax|covers)\b/i.test(norm) && !PAY_RE.test(norm)) {
+      ignored.push(line); continue;
+    }
+
+    if (PAY_RE.test(norm) && nums.length && !hasMinus) {
+      // "PAY:1981" — a shop printing the amount to be paid names it more plainly than "total"
+      billTotal = nums[nums.length - 1]; pending = null; continue;
     }
 
     if ((TOTAL_WORD_RE.test(norm) || TOTAL_RE.test(norm)) && nums.length) {

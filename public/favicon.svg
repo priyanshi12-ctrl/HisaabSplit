@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0b0c08"/>
-  <path d="M18 10h28v44l-4.6-3.2L36.8 54l-4.8-3.2L27.2 54l-4.6-3.2L18 54z" fill="#e7b72e"/>
-  <path d="M25 21h14M25 28h14" stroke="#0b0c08" stroke-width="3" stroke-linecap="round"/>
-  <path d="M32 17v27" stroke="#0b0c08" stroke-width="2.6" stroke-dasharray="3 3.4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="HisaabSplit">
+  <rect width="32" height="32" rx="6" fill="#faf7f0"/>
+  <path d="M5.5 4h9.5v20.4l-2.4-1.7-2.35 1.7-2.35-1.7L5.5 24.4z" fill="#a9502f"/>
+  <path d="M17 4h9.5v20.4l-2.4-1.7-2.35 1.7-2.35-1.7-2.4 1.7z" fill="#1d1b17"/>
 </svg>

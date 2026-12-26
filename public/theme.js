@@ -1,12 +1,20 @@
-// Light / dark switch. The choice is kept in localStorage and applied by a tiny inline
-// script in the page head, so the right theme is painted before the first frame.
+// Light / dark switch. The light theme is the warm default; dark is kept and remembered. The
+// choice is applied by a tiny inline script in the page head, so the right theme is painted
+// before the first frame.
 (function () {
   var KEY = 'hs-theme';
   var root = document.documentElement;
   var btn = document.getElementById('themeToggle');
 
+  function system() {
+    try {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    } catch (e) { return 'light'; }
+  }
   function current() {
-    return root.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    var a = root.getAttribute('data-theme');
+    if (a === 'light' || a === 'dark') return a;
+    return system();
   }
   function paint(theme) {
     root.setAttribute('data-theme', theme);

@@ -45,7 +45,7 @@ export const SCAN_PROMPT = [
 export function asAmount(v) {
   if (typeof v === 'number') return isFinite(v) ? round2(v) : null;
   if (v == null) return null;
-  let t = String(v).replace(/[₹,\s]/g, '').replace(/\/-$/, '').replace(/\$/, '');
+  let t = String(v).replace(/[₹,\s]/g, '').replace(/\/-$/, '').replace(/\/$/, '');
   if (!t) return null;
   let sign = 1;
   if (t[0] === '-') { sign = -1; t = t.slice(1); } else if (t[0] === '+') { t = t.slice(1); }
@@ -176,4 +176,4 @@ export function scanSourceLabel(kind) {
 }
 
 /** SCAN_NOTE — the sentence shown next to the scanning controls, and in the privacy text. */
-export const SCAN_NOTE = 'AI scanning sends the photo to a scanning service; the photo is not stored by HisaabSplit. Turn it off and photos are read on your device only.';
+export const SCAN_NOTE = 'AI scanning sends the photo to a scanning service (not stored by us); switch it off and the photo is read on your device.';

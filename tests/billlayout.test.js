@@ -326,3 +326,33 @@ test('screen: the real photo reading lands as the bill on the paper', async () =
   assert.equal(app.$$('#ocrReview .ocr-line.flagged').length, 0, 'nothing here is a guess any more');
   assert.deepEqual(app.errors, []);
 });
+
+// A dhaba bill prints "Total Qty: 9" above the real total. The on-device reader mangled the
+// "Total Invoice Value" line beyond recognition, so the only line still matching a total was the
+// quantity count — and the app took ₹9 as the bill total for a ₹1,981 bill. A quantity line is
+// never a money total; if nothing else names the total, it is better to have none.
+test('a "Total Qty" line is never read as the bill total', () => {
+  const bill = [
+    'CHICKEN DRUMS OF HEAVEN 1 339.00',
+    'PIND SPL TAWA 549.00',
+    'BUTTER ROTI 6 252.00',
+    'Total Qty: 9',
+    'SubTotal: 1715.00',
+    'GST @5% 94.34',
+    'Round Off: 0.00',
+    'Total Invoice Value: 1981',
+    'PAY:1981',
+  ].join('\n');
+  const r = parseBillText(bill);
+  assert.equal(r.billTotal, 1981, 'the printed total, not the quantity count');
+  assert.ok(!r.items.some(it => /qty/i.test(it.name)), 'no item is made out of the quantity line');
+
+  const noRealTotal = parseBillText('CHAIRS 2 400\nTotal Qty: 9');
+  assert.equal(noRealTotal.billTotal, null, 'with no other total printed, there is no total');
+});
+
+// "PAY:1981" is how a small shop prints what it wants, without the word total anywhere.
+test('a "PAY:" line is taken as the bill total', () => {
+  const r = parseBillText('CHAIRS 2 400\nPAY:880');
+  assert.equal(r.billTotal, 880);
+});

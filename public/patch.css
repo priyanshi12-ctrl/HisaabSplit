@@ -1,379 +1,101 @@
-/* HisaabSplit — additions: editable charges, bill total, who-owes-whom settlement, hero fine print */
+/* HisaabSplit — override layer. Loaded after styles.css.
+   The light palette is restated explicitly (so the two themes can be read side by side), the dark
+   palette lives here, and this is where the few component corrections that came later belong. */
 
-.hero-fine {
-  margin-top: 14px;
-  font-size: .82rem;
-  line-height: 1.5;
-  color: var(--ink-soft, #b9b5a1);
-  opacity: .85;
-  max-width: 46ch;
+/* ---------- light: paper, ink, slate, terracotta ---------- */
+html[data-theme="light"] {
+  color-scheme: light;
+  --paper: #faf7f0;
+  --paper-2: #f2ede1;
+  --card: #fffdf8;
+  --ink: #1d1b17;
+  --ink-soft: #55524a;
+  --ink-faint: #6d685f;
+  --line: #d8dad2;
+  --line-2: #c0c3ba;
+  --accent: #a9502f;
+  --accent-deep: #8b3f22;
+  --accent-ink: #fffaf5;
+  --accent-text: #93431f;
+  --accent-soft: rgba(169, 80, 47, .08);
+  --accent-ring: rgba(169, 80, 47, .34);
+  --brass: #b08a2e;
+  --olive: #5c6b4a;
+  --green: #3c6750;
+  --green-soft: rgba(60, 103, 80, .10);
+  --red: #9c3324;
+  --red-soft: rgba(156, 51, 36, .09);
+  --dot: rgba(29, 27, 23, .055);
 }
+html[data-theme="light"] body { background-color: var(--paper); color: var(--ink); }
+html[data-theme="light"] .nav { background: var(--paper); border-bottom-color: var(--line); }
+html[data-theme="light"] .receipt { background: var(--card); }
+html[data-theme="light"] .result-card { background: var(--card); border-color: var(--line); }
+html[data-theme="light"] .footer { border-top-color: var(--line); }
 
-.hint.small { font-size: .85rem; }
+/* ---------- dark: the same paper, at night ---------- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #16140f;
+  --paper-2: #1e1b14;
+  --card: #201d16;
+  --ink: #f4efe3;
+  --ink-soft: #c2bbab;
+  --ink-faint: #948d7e;
+  --line: #322e25;
+  --line-2: #474135;
+  --accent: #c9714b;
+  --accent-deep: #d98459;
+  --accent-ink: #1a1208;
+  --accent-text: #dd8b62;
+  --accent-soft: rgba(201, 113, 75, .14);
+  --accent-ring: rgba(201, 113, 75, .42);
+  --brass: #c9a24a;
+  --olive: #8f9b6d;
+  --green: #86bd9a;
+  --green-soft: rgba(134, 189, 154, .12);
+  --red: #e8907f;
+  --red-soft: rgba(232, 144, 127, .12);
+  --amber: #d3ae5e;
+  --amber-soft: rgba(211, 174, 94, .12);
+  --dot: rgba(244, 239, 227, .05);
+}
+html[data-theme="dark"] body { background-color: var(--paper); color: var(--ink); }
+html[data-theme="dark"] .nav { background: var(--paper); }
+html[data-theme="dark"] .logo-split { stroke: var(--paper); }
+html[data-theme="dark"] .mini-receipt { background: var(--card); }
+html[data-theme="dark"] .avatar { color: #17140d; }
+html[data-theme="dark"] .seg-btn.active { background: var(--ink); color: #17140d; }
+html[data-theme="dark"] .crop-stage img { border: 1px solid var(--line); }
+html[data-theme="dark"] .qr-box img { background: #fff; }
 
-/* editable charges inside the receipt */
-.extras-list { list-style: none; margin: 6px 0 2px; padding: 0; }
-.extra-row {
-  display: grid;
-  grid-template-columns: 1fr 84px 30px;
-  gap: 8px;
-  align-items: center;
-  padding: 3px 0;
-}
-.extra-row input {
-  background: var(--paper-2, #12130d);
-  border: 1px dashed var(--line-2, #3a3b29);
-  border-radius: 8px;
-  color: var(--ink-soft, #b9b5a1);
-  padding: 6px 8px;
-  font: inherit;
-  font-size: .9rem;
-  min-width: 0;
-}
-.extra-row .del {
-  background: none; border: none; color: var(--ink-soft, #b9b5a1);
-  cursor: pointer; font-size: .85rem; padding: 4px;
-}
-.extra-row .del:hover { color: #e07b5a; }
-.add-charge {
-  background: none; border: none; cursor: pointer;
-  color: var(--olive, #b7bd3a);
-  font: inherit; font-size: .85rem; padding: 2px 0 6px;
-  text-decoration: underline; text-underline-offset: 3px;
-}
-
-/* printed bill total row */
-.bill-total-row {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 10px; margin-top: 8px; font-size: .9rem;
-  color: var(--ink-soft, #b9b5a1);
-}
-.bill-total-row input {
-  background: var(--paper-2, #12130d);
-  border: 1px solid var(--line-2, #3a3b29);
-  border-radius: 8px;
-  color: var(--ink, #f1efe4);
-  padding: 6px 10px; font: inherit; width: 120px; text-align: right;
-}
-
-/* who owes whom */
-.settle-wrap {
-  margin-top: 22px;
-  border: 1px solid var(--line, #2a2b1e);
-  border-radius: 14px;
-  padding: 18px;
-  background: var(--card, #15160e);
-}
-.settle-title {
-  font-family: 'Bricolage Grotesque', inherit;
-  margin: 0 0 6px;
-  font-size: 1.05rem;
-}
-.who-paid { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
-.paid-row {
-  display: grid;
-  grid-template-columns: minmax(90px, 1fr) 100px auto minmax(120px, 1.2fr);
-  gap: 8px; align-items: center;
-}
-/* who | [paid ₹ · paid full bill · UPI ID] — the three boxes always stay on one line */
-.paid-row { grid-template-columns: minmax(90px, 1fr) minmax(0, 3.4fr); }
-.paid-in { display: grid; grid-template-columns: 100px auto minmax(120px, 1fr); gap: 8px; align-items: center; min-width: 0; }
-.paid-in.paid-in-2 { grid-template-columns: 100px auto; justify-content: start; }
-.upi-setup label small { font-weight: 400; color: var(--ink-soft, #b9b5a1); font-size: .85em; }
-.upi-setup[hidden] { display: none; }
-.paid-who { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
-.paid-who .avatar {
-  width: 26px; height: 26px; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  color: #14130a; font-weight: 700; font-size: .8rem; flex: none;
-}
-.paid-row input {
-  background: var(--paper-2, #12130d);
-  border: 1px solid var(--line-2, #3a3b29);
-  border-radius: 8px;
-  color: var(--ink, #f1efe4);
-  padding: 7px 9px; font: inherit; font-size: .9rem; min-width: 0; width: 100%;
-}
-.paid-full {
-  font-size: .78rem; white-space: nowrap;
-  border: 1px solid var(--line-2, #3a3b29);
-  background: none; color: var(--olive, #b7bd3a);
-  border-radius: 999px; padding: 5px 10px; cursor: pointer;
-}
-.paid-full:hover { border-color: var(--olive, #b7bd3a); }
-
-.settle-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
-.settle-row {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 10px;
-  border: 1px dashed var(--line-2, #3a3b29);
-  border-radius: 12px; padding: 10px 12px;
-}
-.settle-text { font-size: .95rem; }
-.settle-amt { color: var(--brass, #e7b72e); }
-.settle-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.settle-row .qr-box { flex-basis: 100%; text-align: center; }
-.settle-done { color: var(--olive, #b7bd3a); font-weight: 600; }
-
-@media (max-width: 640px) {
-  .paid-row { grid-template-columns: 1fr; }
-  .paid-in { grid-template-columns: 1fr auto; }
-  .paid-in .paid-upi { grid-column: 1 / -1; }
-  .paid-who { grid-column: 1 / -1; }
-  .settle-row { flex-direction: column; align-items: flex-start; }
-}
-
-/* result: who-paid note and the settlement block */
-.who-note { margin: 0 0 14px; }
-.who-note.who-ask { color: var(--ink-soft, #b9b5a1); font-weight: 600; border: 1px dashed var(--line-2, #3a3b29); border-radius: 12px; padding: 10px 14px; background: var(--paper-2, #12130d); }
-.settle-wrap.result-settle { margin-top: 0; margin-bottom: 22px; border-color: var(--olive-deep, #9aa22b); }
-.settle-summary { color: var(--ink-soft, #b9b5a1); font-size: .95rem; }
-.paid-row .paid-amt.bad { border-color: var(--red, #ff8787); }
-
-/* anything the code hides with the hidden attribute must stay hidden, even when a class
-   rule sets display (the "Listening..." bar was showing all the time because of that) */
-body [hidden] { display: none !important; }
-
-/* voice table: the header row's second label was light-on-brass, and the quoted
-   examples already carry their own quotation marks, so the decorative ones doubled up */
-/* styles.css .vrow span:first-child (0,2,1) beat body .vhead span (0,1,2), so the
-   voice-table header kept its near-white ink on the brass band: 1.7:1 contrast. */
-body .vrow.vhead span,
-body .vrow.vhead span:first-child,
-body .vrow.vhead span:last-child { color: #0b0c08; }
-body .vrow span:first-child:before, body .vrow span:first-child:after { content: none; }
-
-/* a block must never stay invisible because the observer was skipped past it: dragging the
-   scrollbar to the bottom, or pressing End, can jump over the threshold. Anything still
-   unrevealed fades itself in shortly after load. */
-@keyframes revealFallback { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-body .reveal:not(.in) { animation: revealFallback .5s ease 2.2s forwards; }
-
-/* one page, one background: no alternating bands, so the paper and its dot grid run from
-   the top of the page straight through to the footer (the hairlines stay as dividers) */
+/* the whole page is one surface: no alternating bands anywhere */
 html body .strip,
 html body .app-section,
 html body .voice-section,
 html body .footer { background: transparent; }
 
-/* ---- light mode ---- */
-/* the same olive and brass, read on paper instead of night. the palette is variables, so
-   the bundled stylesheet repaints with it; the few colours it hardcodes are overridden
-   below with enough weight to win over that later stylesheet. */
-html[data-theme="light"] {
-  --paper: #f7f5ea;
-  --paper-2: #efece0;
-  --ink: #191b12;
-  --ink-soft: #41432f;
-  --ink-faint: #66684f;
-  --brass: #d9a60c;
-  --brass-deep: #b3860a;
-  --brass-soft: rgba(217, 166, 12, .16);
-  --olive: #6f7a15;
-  --olive-deep: #5a6410;
-  --olive-soft: rgba(111, 122, 21, .14);
-  --green: #5f7a1a;
-  --green-soft: rgba(95, 122, 26, .14);
-  --red: #b3362c;
-  --red-soft: rgba(179, 54, 44, .10);
-  --amber-soft: rgba(217, 166, 12, .18);
-  --line: #ded9c4;
-  --line-2: #c8c2a9;
-  --card: #fffdf5;
-  --shadow: 0 1px 2px rgba(35, 32, 16, .10), 0 16px 40px -16px rgba(35, 32, 16, .22);
-  --dot: rgba(111, 122, 21, .13);
-}
-html[data-theme="light"] body {
-  background: #f7f5ea;
-  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
-  color: #191b12;
-}
-html[data-theme="light"] .nav { background: rgba(247, 245, 234, .88); }
-html[data-theme="light"] .footer { color: #4f5238; }
-/* styles.css paints the footer brand white for the dark footer; the footer is
-   transparent here, so in light mode "Hisaab" was white on a light page. */
-html[data-theme="light"] .footer .brand-name { color: #191b12; }
-html[data-theme="light"] .footer a:hover { color: #b3860a; }
-html[data-theme="light"] .receipt,
-html[data-theme="light"] .mini-receipt,
-html[data-theme="light"] .result-card,
-html[data-theme="light"] .fixed-row input,
-html[data-theme="light"] .upi-setup input { background: #fffdf5; }
-html[data-theme="light"] .workspace,
-html[data-theme="light"] .demo-card { box-shadow: 0 1px 2px rgba(35, 32, 16, .08), 0 18px 44px -22px rgba(35, 32, 16, .22); }
-/* the switch itself */
-.theme-toggle {
-  display: grid; place-items: center; width: 38px; height: 38px; flex: none;
-  border: 1px solid var(--line-2); border-radius: 11px; background: transparent;
-  color: var(--ink-soft); transition: color .2s, border-color .2s, transform .2s;
-}
-/* the tilt is a hover affordance. On a touch screen :hover sticks after a tap, which is why the
-   switch stayed tilted after being pressed — so it is only offered where a hover really exists,
-   and a press gives the same tilt for as long as the finger is down. */
-@media (hover: hover) and (pointer: fine) {
-  .theme-toggle:hover { color: var(--brass); border-color: var(--brass); transform: rotate(-12deg); }
-}
-.theme-toggle:active { color: var(--brass); border-color: var(--brass); transform: rotate(-12deg); }
-.theme-toggle:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
-.theme-toggle .i-moon { display: none; }
-html[data-theme="light"] .theme-toggle .i-sun { display: none; }
-html[data-theme="light"] .theme-toggle .i-moon { display: block; }
+/* ---------- the tool keeps its footing ---------- */
+.workspace { box-shadow: var(--shadow); }
 
-/* ---------- receivers: each one's own UPI ID ---------- */
-.recv-block { margin: 14px 0 6px; padding: 14px; border: 1px solid var(--line-2, #3a3b29); border-radius: 14px; background: var(--paper-2, #12130d); }
-.recv-head { margin: 0 0 10px; font-size: .9rem; font-weight: 700; color: var(--ink-soft, #b9b5a1); }
-.recv-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px dashed var(--line, #2a2b1e); }
-.recv-row:first-of-type { border-top: 0; }
-.recv-who { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
-.recv-amt { font-size: .82rem; color: var(--ink-faint, #8d896f); }
-.recv-upi { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; }
-.recv-upi:focus { outline: 2px solid var(--brass, #d9a60c); outline-offset: 1px; }
-.recv-row.missing .recv-upi { border-color: var(--red, #b3362c); box-shadow: 0 0 0 3px var(--red-soft, rgba(179,54,44,.10)); }
-.recv-note { grid-column: 1 / -1; font-size: .78rem; color: var(--ink-faint, #8d896f); }
-.recv-row.missing .recv-note { color: var(--red, #b3362c); font-weight: 600; }
-@media (max-width: 560px) { .recv-row { grid-template-columns: 1fr; } }
-
-/* the pay link, readable on screen */
-.pay-link { display: block; margin: 8px 0 0; padding: 7px 9px; border-radius: 8px; background: var(--paper-2, #12130d); border: 1px solid var(--line, #2a2b1e); font-size: .74rem; word-break: break-all; color: var(--ink-soft, #b9b5a1); }
-.pay-link.missing { color: var(--red, #b3362c); font-weight: 600; border-style: dashed; }
-.share-warn { margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; font-size: .82rem; font-weight: 600; color: var(--red, #b3362c); background: var(--red-soft, rgba(179,54,44,.10)); border: 1px solid var(--red, #b3362c); }
-.share-warn[hidden] { display: none !important; }
-
-/* ---------- what the photo read, against the printed total ---------- */
-.ocr-review { margin: 12px 0 6px; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line-2, #3a3b29); background: var(--paper-2, #12130d); }
-.ocr-review.ok { border-color: var(--green, #5f7a1a); }
-.ocr-review.warn { border-color: var(--brass, #d9a60c); }
-.ocr-msg { margin: 0 0 8px; font-size: .84rem; font-weight: 600; color: var(--ink-soft, #b9b5a1); }
-.ocr-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ocr-line { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 4px 10px; align-items: center; padding: 6px 8px; border-radius: 9px; }
-.ocr-line.flagged { background: var(--amber-soft, rgba(217,166,12,.18)); box-shadow: inset 3px 0 0 var(--brass, #d9a60c); }
-.ol-name { font-size: .86rem; overflow: hidden; text-overflow: ellipsis; }
-.ol-price { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; text-align: right; }
-.ocr-line.flagged .ol-price { border-color: var(--brass, #d9a60c); }
-.ol-why { grid-column: 1 / -1; font-size: .74rem; color: var(--ink-faint, #8d896f); }
-.ocr-line.flagged .ol-why { color: var(--brass-deep, #b3860a); font-weight: 600; }
-
-/* ---------- fixed amounts ---------- */
-.fixed-tag { margin-left: 8px; padding: 2px 7px; border-radius: 999px; font-size: .72rem; font-weight: 700; color: var(--olive-deep, #5a6410); background: var(--olive-soft, rgba(111,122,21,.14)); }
-.fixed-tag.none { color: var(--ink-faint, #8d896f); background: transparent; font-weight: 500; }
-.fixed-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 10px 0 0; padding: 9px 11px; border-radius: 11px; font-size: .82rem; background: var(--olive-soft, rgba(111,122,21,.14)); }
-
-/* ---------- crop step ---------- */
-.crop-modal { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8, 9, 5, .82); }
-.crop-modal[hidden] { display: none !important; }
-.crop-inner { width: min(560px, 100%); max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px; border-radius: 16px; background: var(--card, #15160e); border: 1px solid var(--line-2, #3a3b29); box-shadow: var(--shadow, 0 16px 40px -16px rgba(0,0,0,.5)); }
-.crop-title { margin: 0 0 10px; font-weight: 700; font-size: .95rem; }
-/* The photo is sized by main.js to fit the space a phone has (it never draws a box bigger than
-   the screen), so the two buttons under it stay on screen. The stage shrink-wraps the picture:
-   the box drawn on it is measured from the stage rectangle and mapped with the picture's own
-   size, so the two must be the same box. */
-.crop-stage { position: relative; width: max-content; max-width: 100%; margin: 0 auto; touch-action: none; user-select: none; border-radius: 12px; overflow: hidden; background: #000; }
-.crop-stage img { display: block; width: auto; max-width: 100%; height: auto; max-height: 46vh; pointer-events: none; }
-.crop-box { position: absolute; border: 2px solid var(--brass, #d9a60c); background: rgba(217, 166, 12, .14); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45); pointer-events: none; }
-.crop-box[hidden] { display: none !important; }
-.crop-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 8px; }
-body.cropping { overflow: hidden; }
-
-/* ---------- saved bills ---------- */
-.bills-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
-.bills-count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: var(--olive-soft, rgba(111,122,21,.14)); color: var(--olive-deep, #5a6410); }
-.bills-saved { font-size: .78rem; color: var(--ink-faint, #8d896f); }
-.bills-panel { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; padding: 12px; border: 1px solid var(--line-2, #3a3b29); border-radius: 14px; background: var(--paper-2, #12130d); }
-.bills-panel[hidden] { display: none !important; }
-.bill-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px dashed var(--line, #2a2b1e); }
-.bill-item:first-child { border-top: 0; }
-.bill-name { width: 100%; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; font-weight: 600; }
-.bill-name:focus { outline: 2px solid var(--brass, #d9a60c); outline-offset: 1px; }
-.bill-meta { grid-column: 1 / 2; font-size: .78rem; color: var(--ink-faint, #8d896f); }
-.bill-acts { grid-column: 2 / 3; grid-row: 1 / 3; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-@media (max-width: 560px) { .bill-item { grid-template-columns: 1fr; } .bill-acts { grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; } }
-
-/* ---------- repayments against the settlement ---------- */
-.settle-item { display: flex; flex-direction: column; gap: 8px; }
-.settle-item .settle-row { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.settle-item.st-paid .settle-row { border-color: var(--green, #5f7a1a); }
-.pay-track { display: flex; flex-direction: column; gap: 7px; padding: 9px 12px 11px; border: 1px dashed var(--line-2, #3a3b29); border-top: 0; border-radius: 0 0 12px 12px; background: var(--paper-2, #12130d); }
-.settle-item.st-paid .pay-track { border-color: var(--green, #5f7a1a); }
-.pay-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pay-status { font-size: .8rem; font-weight: 700; }
-.pay-status.pending { color: var(--ink-faint, #8d896f); }
-.pay-status.partial { color: var(--brass-deep, #b3860a); }
-.pay-status.paid { color: var(--green, #5f7a1a); }
-.pay-changed { font-size: .74rem; font-weight: 600; color: var(--red, #b3362c); }
-.pay-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.pay-entry { font-size: .76rem; padding: 3px 8px; border-radius: 999px; background: var(--olive-soft, rgba(111,122,21,.14)); color: var(--ink-soft, #b9b5a1); }
-.pay-add { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.pay-input { width: 130px; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; font-size: .88rem; }
-.pay-date { padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; font-size: .82rem; }
-.pay-input:focus, .pay-date:focus { outline: 2px solid var(--brass, #d9a60c); outline-offset: 1px; }
-.pay-totals { margin: 4px 0 0; padding: 10px 12px; border-radius: 11px; font-size: .86rem; font-weight: 600; color: var(--ink-soft, #b9b5a1); background: var(--paper-2, #12130d); border: 1px solid var(--line-2, #3a3b29); }
-.pay-totals.all-paid { color: var(--green, #5f7a1a); border-color: var(--green, #5f7a1a); }
-.pay-totals[hidden] { display: none !important; }
-.pay-warn { margin: 8px 0 0; font-size: .8rem; font-weight: 600; color: var(--red, #b3362c); }
-.pay-note { margin: 10px 0 0; font-size: .76rem; line-height: 1.45; color: var(--ink-faint, #8d896f); }
-.pay-note[hidden] { display: none !important; }
-
-/* ---------- AI scanning ---------- */
-.scan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; padding: 9px 12px; border: 1px dashed var(--line-2, #3a3b29); border-radius: 11px; background: var(--paper-2, #12130d); }
-.scan-toggle { display: inline-flex; align-items: center; gap: 7px; font-size: .88rem; font-weight: 700; color: var(--ink-soft, #b9b5a1); cursor: pointer; }
-.scan-toggle input { width: 17px; height: 17px; accent-color: var(--brass, #d9a60c); cursor: pointer; }
-.scan-toggle input:focus-visible { outline: 2px solid var(--brass, #d9a60c); outline-offset: 2px; }
-.scan-note { flex: 1 1 240px; min-width: 0; font-size: .78rem; line-height: 1.45; color: var(--ink-faint, #8d896f); }
-.ocr-source { margin: 0 0 4px; font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--brass-deep, #b3860a); }
-.ocr-review.ok .ocr-source { color: var(--green, #5f7a1a); }
-.ocr-line { grid-template-columns: minmax(0, 1fr) 48px 92px 26px; }
-.ocr-line .ol-name { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: inherit; font: inherit; font-size: .86rem; min-width: 0; }
-.ocr-line .ol-name:hover, .ocr-line .ol-name:focus { border-color: var(--line-2, #3a3b29); background: var(--card, #15160e); }
-.ocr-line .ol-qty { width: 100%; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; font-size: .86rem; text-align: center; }
-.ocr-line .ol-del, .ocr-charge .ol-del { width: 26px; height: 26px; border: none; border-radius: 8px; background: transparent; color: var(--ink-faint, #8d896f); font-size: .8rem; }
-.ocr-line .ol-del:hover, .ocr-charge .ol-del:hover { background: var(--red-soft, rgba(179,54,44,.1)); color: var(--red, #b3362c); }
-.ocr-charges { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
-.ocr-charge { display: grid; grid-template-columns: minmax(0, 1fr) 92px 26px; gap: 4px 8px; align-items: center; padding: 6px 8px; border-radius: 9px; background: var(--olive-soft, rgba(111,122,21,.14)); }
-.ocr-charge .oc-label, .ocr-charge .oc-amount { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line-2, #3a3b29); background: var(--card, #15160e); color: inherit; font: inherit; font-size: .84rem; min-width: 0; }
-.ocr-charge .oc-amount { text-align: right; }
-.ocr-sum { margin: 10px 0 0; font-size: .78rem; font-weight: 600; color: var(--ink-faint, #8d896f); }
-@media (max-width: 520px) { .ocr-line { grid-template-columns: minmax(0, 1fr) 44px 84px 24px; } }
-
-/* ---------- narrow phones: a name is worth a whole line ----------
-   At 430 px the four-across review row left ~110 px for the item name, so "Paneer Tikka" arrived as
-   "Paneer Tika" — exactly the thing a reviewer is supposed to be checking. Named rows get their own
-   line on a phone; the numbers sit under it. The bill's own rows get the same room by trimming the
-   quantity and price columns instead of the name. */
-@media (max-width: 520px) {
-  .ocr-line { grid-template-columns: 54px minmax(0, 1fr) 26px; grid-template-areas: "name name name" "qty total del"; gap: 6px 8px; padding: 8px; }
-  .ocr-line .ol-name { grid-area: name; font-size: .92rem; background: var(--paper-2, #12130d); border-color: var(--line-2, #3a3b29); }
-  .ocr-line .ol-qty { grid-area: qty; }
-  .ocr-line .ol-price { grid-area: total; }
-  .ocr-line .ol-del { grid-area: del; justify-self: end; }
-  .ocr-line .ol-why { grid-column: 1 / -1; }
-  .item-row { grid-template-columns: minmax(0, 1fr) 46px 80px 30px; gap: 6px; }
-  .item-row input { font-size: .92rem; }
-  .item-row .item-name-wrap { min-width: 0; }
-  .item-row .i-name { flex: 1 1 auto; width: 100%; min-width: 0; }
+/* the per-person totals stay in view while avatars are tapped */
+@media (max-width: 600px) {
+  .live-preview {
+    position: sticky; bottom: 66px; z-index: 5;
+    background: var(--card);
+    box-shadow: 0 -1px 0 var(--line), 0 1px 0 var(--line);
+  }
 }
 
-/* The four step tabs are the app's top line; on a 390 px phone "Summary" was being pushed off the
-   right edge of the workspace. Smaller labels and bubbles keep all four inside the card. */
-@media (max-width: 520px) {
-  .ws-step { font-size: .78rem; gap: 4px; padding: 12px 6px; }
-  .ws-step span { width: 20px; height: 20px; font-size: .7rem; }
-}
-@media (max-width: 360px) {
-  .ws-step span { display: none; }
-}
+/* one line of the receipt at a time reads better than a spreadsheet */
+.item-row .i-name { text-overflow: ellipsis; }
 
-/* ---------- "New bill" in the Bill card ----------
-   The button went in beside the bill name and the date, and on a 430 px phone the name (60% wide)
-   and the date left it a round 90 px blob on two lines. The head now wraps instead: the name takes
-   the room it needs, and the button stays a small pill on one line. */
-.receipt-head { flex-wrap: wrap; row-gap: 8px; }
-.receipt-head .bill-title { width: auto; flex: 1 1 8rem; min-width: 5.5rem; }
-.receipt-head .receipt-date { flex: 0 0 auto; }
-.receipt-head #btnNewBillTop { flex: 0 0 auto; align-self: center; padding: 8px 14px; font-size: .85rem; line-height: 1.2; white-space: nowrap; border-radius: 999px; }
-.receipt-head #btnNewBillTop:focus-visible { outline: 2px solid var(--brass, #e7b72e); outline-offset: 2px; }
+/* the summary card's action sits under its own numbers */
+.rc-actions .btn { flex: 0 1 auto; }
 
-/* the reading review carries its own way out: a wrong scan is one button from a clean bill */
-.ocr-foot { display: flex; justify-content: flex-end; margin: 12px 0 0; }
-.ocr-foot .btn { padding: 8px 14px; font-size: .85rem; white-space: nowrap; }
-/* a reading that had to be rescaled: the line that says so, under the review message */
-.ocr-note { margin: 6px 0 0; font-size: .85rem; line-height: 1.45; opacity: .85; }
+/* print: a receipt is a receipt */
+@media print {
+  .nav, .ws-head, .substeps, .cta-bar, .footer, .say-strip, .theme-toggle, .toast { display: none !important; }
+  body { background: #fff; }
+  .workspace, .receipt, .result-card { box-shadow: none; border-color: #ccc; }
+}

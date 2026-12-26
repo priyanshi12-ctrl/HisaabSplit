@@ -119,11 +119,36 @@ $$('.chip.say').forEach(c => c.addEventListener('click', () => {
 function setStep(n) {
   const was = S.step;
   S.step = n; save();
+  // The bar has three tabs (Upload · Split · Share) while the app keeps four steps: "Split" is two
+  // halves, who's in and how. A tab carries data-phase, the halves carry data-step.
+  const phase = n <= 1 ? 1 : n <= 3 ? 2 : 4;
   $$('.ws-step').forEach(b => {
-    const k = +b.dataset.step;
-    b.classList.toggle('active', k === n);
-    b.classList.toggle('done', k < n);
+    if (b.classList.contains('substep')) return; // the two halves are synced below
+    const key = b.dataset.phase ? +b.dataset.phase : +b.dataset.step;
+    const on = key === phase;
+    b.classList.toggle('active', on);
+    b.classList.toggle('done', key < phase);
+    // the tabs are a tablist: the current one is the only stop in the tab order
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.tabIndex = on ? 0 : -1;
   });
+  $$('.substep').forEach(b => {
+    const on = +b.dataset.step === n;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.tabIndex = on ? 0 : -1;
+  });
+  const sub = $('#subSteps');
+  if (sub) sub.hidden = !(n === 2 || n === 3);
+  // one Back button for the whole card, sitting in the progress bar; there is nowhere to go from
+  // the first step, so it is not there at all until there is
+  const back = $('#btnBack');
+  if (back) {
+    const backTo = Math.max(1, n - 1);
+    back.dataset.goto = String(backTo);
+    back.hidden = n === 1;
+    back.setAttribute('aria-label', backTo === 1 ? 'Back to the bill' : backTo === 2 ? 'Back to the people' : 'Back to the split');
+  }
   for (let i = 1; i <= 4; i++) $('#panel-' + i).hidden = i !== n;
   if (n === 3) renderSplit();
   if (n === 4) renderResult();
@@ -162,13 +187,48 @@ function scrollToApp() {
   }, 500);
 }
 $$('.ws-step').forEach(b => b.addEventListener('click', () => setStep(+b.dataset.step)));
+// the step bar is a tablist, so the arrow keys walk it and the focus follows the step
+$('.ws-steps').addEventListener('keydown', (e) => {
+  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  if (!step) return;
+  e.preventDefault();
+  const next = Math.min(4, Math.max(1, (S.step || 1) + step));
+  setStep(next);
+  $(`.ws-step[data-step="${next}"]`)?.focus();
+});
 $$('[data-goto]').forEach(b => b.addEventListener('click', () => setStep(+b.dataset.goto)));
+$('#subSteps')?.addEventListener('keydown', (e) => {
+  const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  if (!dir) return;
+  e.preventDefault();
+  const next = dir > 0 ? 3 : 2;
+  setStep(next);
+  $(`.substep[data-step="${next}"]`)?.focus();
+});
+
+// "Try a sample bill" is a link, not a row of buttons fighting the three tiles for attention
+$('#btnSampleToggle').addEventListener('click', () => {
+  const row = $('#sampleRow');
+  row.hidden = !row.hidden;
+  $('#btnSampleToggle').setAttribute('aria-expanded', String(!row.hidden));
+  if (!row.hidden) row.querySelector('.sample-bill')?.focus();
+});
 
 function renderItems() {
   const ul = $('#itemList');
   ul.innerHTML = '';
   if (!S.items.length) {
-    ul.innerHTML = '<li class="empty-state">No items yet. Add the bill above — photo, voice or text.</li>';
+    // an empty list says what will be here without a paragraph of instructions: a receipt icon,
+    // then three faded lines shaped exactly like the real ones
+    ul.innerHTML = `<li class="empty-state">
+      <span class="empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-2-1.4L14 21l-2-1.4L10 21l-2-1.4L6 21z"/><path d="M9 8h6M9 12h4"/></svg></span>
+      <span class="empty-title">No lines yet</span>
+      <span class="empty-rows" aria-hidden="true">
+        <span class="empty-row"><i>Paneer Tikka</i><i>×1</i><b>₹240</b></span>
+        <span class="empty-row"><i>Butter Naan</i><i>×3</i><b>₹180</b></span>
+        <span class="empty-row"><i>GST 5%</i><i></i><b>₹21</b></span>
+      </span>
+    </li>`;
   } else {
     S.items.forEach(it => {
       const li = document.createElement('li');
@@ -247,9 +307,18 @@ function renderExtras() {
   });
   const bi = $('#billTotalInput');
   if (document.activeElement !== bi) bi.value = S.billTotal != null ? S.billTotal : '';
+  // a scanned bill usually brings its GST with it: open the disclosure and count what is in it,
+  // so nothing is hidden that the bill actually printed
+  const box = $('#chargesBox'), count = $('#chargesCount');
+  if (box && S.extras.length && !box.open) box.open = true;
+  if (count) {
+    count.hidden = !S.extras.length;
+    count.textContent = S.extras.length ? String(S.extras.length) : '';
+  }
 }
 
 $('#addChargeBtn').addEventListener('click', () => {
+  $('#chargesBox').open = true;
   S.extras.push({ id: nid(), label: 'Service charge', amount: 0 });
   save(); renderExtras(); renderTotals(); renderSplit();
   const inputs = $$('#extrasList .e-label');
@@ -634,6 +703,15 @@ function aiFailHtml() {
     + `this bill was read on your device. <button type="button" class="btn btn-ghost btn-small" id="btnRetryAi">Try AI again</button></p>`;
 }
 
+// The on-device reader is a fallback, not an equal: on a phone photo of a thermal bill it mangles
+// item names and totals. When it ran only because AI scanning was switched off, say so where the
+// mangled lines are, so the choice is in front of the person rather than buried in a switch.
+function aiOffHtml(source) {
+  if (source === 'ai' || aiScanOn(window.localStorage)) return '';
+  return '<p class="ocr-note">AI scanning is off, so this photo was read on your device — which is much '
+    + 'weaker on a phone photo. Switch AI scanning back on above and scan the same photo again for a better read.</p>';
+}
+
 function wireRetryAI() {
   const btn = $('#btnRetryAi');
   if (!btn || !lastPhoto) return;
@@ -670,6 +748,7 @@ function showScanReview() {
     <p class="ocr-source">${escapeHtml(scanSourceLabel(r.source))}</p>
     <p class="ocr-msg">${escapeHtml(reviewMessage(r))}</p>
     ${r.note ? `<p class="ocr-note">${escapeHtml(r.note)}</p>` : ''}
+    ${aiOffHtml(r.source)}
     ${aiFailHtml()}
     <ul class="ocr-lines"></ul>
     <ul class="ocr-charges"></ul>
@@ -777,7 +856,15 @@ function addPeople(names) {
 function renderPeople() {
   const wrap = $('#peopleChips');
   wrap.innerHTML = '';
-  if (!S.people.length) wrap.innerHTML = '<p class="hint">No names yet — add them above</p>';
+  if (!S.people.length) {
+    // three faded avatars in the same shape the real ones take, so the next tap is obvious
+    wrap.innerHTML = `<div class="people-empty">
+      <div class="empty-avatars" aria-hidden="true">
+        <span class="empty-avatar">R</span><span class="empty-avatar">P</span><span class="empty-avatar">A</span>
+      </div>
+      <p class="empty-title">No names yet</p>
+    </div>`;
+  }
   S.people.forEach(p => {
     const node = document.createElement('span');
     node.className = 'person-chip';
@@ -830,7 +917,8 @@ function renderSplit() {
   const area = $('#splitArea');
   area.innerHTML = '';
   if (!S.people.length || !S.items.length) {
-    area.innerHTML = '<p class="hint">Add the bill and people first</p>';
+    const missing = !S.items.length ? 'a bill' : 'people';
+    area.innerHTML = `<div class="empty-block"><span class="empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg></span><p class="empty-title">Add ${missing} first</p></div>`;
     $('#livePreview').innerHTML = ''; return;
   }
   if (S.mode === 'equal') {
@@ -843,20 +931,31 @@ function renderSplit() {
       const row = document.createElement('div');
       row.className = 'assign-row';
       const who = it.assignees?.length ? S.people.filter(p => it.assignees.includes(p.id)).map(p => p.name).join(', ') : 'everyone';
+      row.dataset.item = it.id;
       row.innerHTML = `<span class="a-name">${escapeHtml(it.name)} <span class="a-price">${it.qty > 1 ? '× ' + it.qty + ' · ' : ''}${inr(itemTotal(it))}</span></span>`;
       const ppl = document.createElement('span');
       ppl.className = 'assign-people';
       S.people.forEach(p => {
         const btn = document.createElement('button');
+        btn.type = 'button';
         const on = !it.assignees?.length || it.assignees.includes(p.id);
-        btn.className = 'toggle-person' + (on ? ' on' : '');
-        btn.textContent = p.name;
+        // a person is a face here, not a word: the same avatar as everywhere else, dimmed until
+        // they are on this dish. aria-pressed carries the state, the avatar carries the identity.
+        btn.className = 'pick toggle-person' + (on ? ' on' : '');
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.dataset.pid = p.id;
+        btn.setAttribute('aria-label', `${p.name} — ${on ? 'on' : 'not on'} ${it.name}`);
+        btn.innerHTML = `<span class="avatar" style="background:${safeColor(p.color)}">${escapeHtml(initial(p.name))}</span>`
+          + `<span class="pick-name">${escapeHtml(p.name)}</span>`;
         btn.addEventListener('click', () => {
           if (!it.assignees?.length) it.assignees = S.people.map(x => x.id);
           if (it.assignees.includes(p.id)) it.assignees = it.assignees.filter(id => id !== p.id);
           else it.assignees.push(p.id);
           if (it.assignees.length === S.people.length) it.assignees = [];
           save(); renderSplit();
+          // the avatar that was just tapped keeps the focus, so a keyboard user can carry on
+          // tapping without hunting for the row again
+          $(`#splitArea .assign-row[data-item="${it.id}"] .pick[data-pid="${p.id}"]`)?.focus();
         });
         ppl.appendChild(btn);
       });
