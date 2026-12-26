@@ -358,3 +358,5 @@ body.cropping { overflow: hidden; }
 /* the reading review carries its own way out: a wrong scan is one button from a clean bill */
 .ocr-foot { display: flex; justify-content: flex-end; margin: 12px 0 0; }
 .ocr-foot .btn { padding: 8px 14px; font-size: .85rem; white-space: nowrap; }
+/* a reading that had to be rescaled: the line that says so, under the review message */
+.ocr-note { margin: 6px 0 0; font-size: .85rem; line-height: 1.45; opacity: .85; }

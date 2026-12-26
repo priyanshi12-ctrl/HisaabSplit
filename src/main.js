@@ -483,6 +483,7 @@ async function runOcr(file, sel, size) {
         itemIds: S.items.slice(beforeItems).map(i => i.id),
         chargeIds: S.extras.slice(beforeExtras).map(c => c.id),
         total: S.billTotal,
+        repaired: !!r.repaired,
       };
       showScanReview();
       toast(`Found ${r.items.length} items from the photo — give them a quick check`);
@@ -559,6 +560,7 @@ function currentScanReview() {
     items: rows,
     charges,
     billTotal: lastScan.total != null ? lastScan.total : S.billTotal,
+    repaired: !!lastScan.repaired,
   });
 }
 
@@ -576,6 +578,7 @@ function showScanReview() {
   box.innerHTML = `
     <p class="ocr-source">${escapeHtml(scanSourceLabel(r.source))}</p>
     <p class="ocr-msg">${escapeHtml(r.message)}</p>
+    ${r.note ? `<p class="ocr-note">${escapeHtml(r.note)}</p>` : ''}
     <ul class="ocr-lines"></ul>
     <ul class="ocr-charges"></ul>
     <p class="ocr-sum">${r.count} ${r.count === 1 ? 'line' : 'lines'} · items ${inr(r.itemsSum)}${r.charges.length ? ` · charges ${inr(r.chargesSum)}` : ''} · together ${inr(r.sum)}${r.total == null ? '' : ` · printed total ${inr(r.total)}`}</p>

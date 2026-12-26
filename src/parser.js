@@ -82,6 +82,8 @@ const TOTAL_WORD_RE = /\btotal\b/i;
 // a rate printed with a percent sign — "CGST 2.5%" is a rate, never an amount
 const PCT_RE = /\d(?:[\d,]*\.?\d*)?\s*%/;
 // footer / header text a bill prints: never an item
+// a line that starts with a quantity and a multiplier: "2 x Masala Dosa ₹538.00", "1 + Butter Naan"
+const QTY_X_RE = /^\s*\d{1,2}\s*[x×«»+*]\s+\S/i;
 const FOOTER_RE = /^(thank\s*you|thanks|visit\s*again|please\s*visit|cashier|steward|waiter|server|captain|mode\s*[:\-]?\s*(cash|card|upi|online)|payment\s*mode|customer\s*(copy|name)|duplicate\s*copy|\*+)\b/i;
 const CONTACT_RE = /\b(?:ph|phone|mob|mobile|tel|contact|gstin|fssai|invoice|inv|bill\s*no|table|token)\b/i;
 
@@ -210,8 +212,9 @@ export function parseBillLine(raw, cols) {
       if (unit == null && total != null) unit = null;
     }
   }
-  const qtyLead = line.match(/^(\d{1,2})\s*[x×]?\s+(?=[a-zA-Z\u0900-\u097F])/i);
-  const xMul = line.match(/[x×]\s*(\d{1,2})\b/i);
+  // the multiplier is printed as x — OCR reads it as ×, «, », + or *
+  const qtyLead = line.match(/^(\d{1,2})\s*[x×«»+*]?\s+(?=[a-zA-Z\u0900-\u097F])/i);
+  const xMul = line.match(/[x×«»+*]\s*(\d{1,2})\b/i);
 
   if (byColumn) {
     // decided above, column by column
@@ -259,7 +262,7 @@ export function parseBillLine(raw, cols) {
 
   const namePart = dropOcrTail(line
     .replace(/\d[\d,]*(\.\d+)?/g, ' ')
-    .replace(/[x×@]/gi, ' ')
+    .replace(/[x×@«»+*]/gi, ' ')
     .replace(/\b(rs\.?|inr|rupees|rupaye|\/-)\b/gi, ' ')
     .replace(/\s+/g, ' ').trim());
   if (!namePart) return null;
@@ -328,7 +331,12 @@ export function parseBillText(text) {
       if (SUBTOTAL_RE.test(n) || TOTAL_WORD_RE.test(n) || TOTAL_RE.test(n)) { sectionEnd = i; break; }
     }
   }
-  const itemZone = (i) => headIdx < 0 || (i > headIdx && i < sectionEnd);
+  // A bill with no header row often prints its items as "2 x Masala Dosa ₹538.00" all the way
+  // down. When two or more lines look like that, they are the table: the address, the customer,
+  // the payment mode and the thank-you lines cannot become items.
+  const looksQtyX = (n) => QTY_X_RE.test(n) && /\d[\d.,]*\s*$/.test(n);
+  const xZone = headIdx < 0 && norms.filter(looksQtyX).length >= 2;
+  const itemZone = (i) => (headIdx >= 0 ? i > headIdx && i < sectionEnd : xZone ? looksQtyX(norms[i]) : true);
   const cols = headIdx >= 0 ? headerColumns(norms[headIdx]) : null;
 
   // a charge whose amount wrapped onto the line below it — "CGST 2.5%" / "8.25"
@@ -342,7 +350,8 @@ export function parseBillText(text) {
     if (i === headIdx) { ignored.push(line); continue; }
     if (NOISE_RE.test(norm) || DATE_RE.test(norm) || TIME_RE.test(norm)) { ignored.push(line); continue; }
     // a line that is nothing but a rate — the "%" half of a charge printed on its own line
-    if (PCT_RE.test(norm) && !/[a-zA-Z\u0900-\u097F]/.test(norm.replace(/%/g, ''))) { ignored.push(line); continue; }
+    if (PCT_RE.test(norm) && !/[a-zA-Z\u0900-\u097F]/.test(norm.replace(/%/g, ''))
+      && !/\d/.test(norm.replace(/\d+(?:\.\d+)?\s*%/g, ''))) { ignored.push(line); continue; }
     if (pending && !/[a-zA-Z\u0900-\u097F]{2,}/.test(norm)) {
       const only = numbersOnLine(norm);
       if (!only.length) { ignored.push(line); continue; }
@@ -385,6 +394,30 @@ export function parseBillText(text) {
     }
 
     if (FOOTER_RE.test(norm) || CONTACT_RE.test(norm)) { ignored.push(line); continue; }
+
+    // A wrapped item name: "1 x Paneer Butter 1295.00" then "Masala" on the line below. Only in a
+    // "qty x name amount" table, only under an item line, and only when the table carries on (or
+    // closes) underneath it — a stray address line under the last item is not a dish.
+    const lastItem = items[items.length - 1];
+    if (lastItem && xZone && isContinuation(norm)) {
+      let prev = '', next = '';
+      for (let k = i - 1; k >= 0 && !prev; k--) prev = norms[k].trim();
+      for (let k = i + 1; k < norms.length && !next; k++) next = norms[k].trim();
+      const tableGoesOn = looksQtyX(next) || SUBTOTAL_RE.test(next) || TOTAL_WORD_RE.test(next) || EXTRA_RE.test(next);
+      if (looksQtyX(prev) && tableGoesOn) {
+        lastItem.name = titleCase(`${lastItem.name} ${norm}`);
+        continue;
+      }
+    }
+
+    // everything between SUBTOTAL and TOTAL that carries money is a charge, whatever the reader
+    // made of its label — the CGST line on the photographed bill came out as "(651 (9%):"
+    if (printedSubtotal != null && billTotal == null && nums.length) {
+      const pct = norm.match(/(\d+(?:\.\d+)?)\s*%/);
+      extras.push({ label: chargeLabel(norm), amount: chargeAmount(norm, nums[nums.length - 1], hasMinus), _pct: pct ? pct[1] : null });
+      continue;
+    }
+
     if (!itemZone(i)) { ignored.push(line); continue; }
 
     const qtyFirst = cols && cols.includes('qty') && cols.includes('price') && cols.indexOf('qty') < cols.indexOf('price');
@@ -399,6 +432,18 @@ export function parseBillText(text) {
       items.push(item);
     } else ignored.push(line);
   }
+  // A tax line whose label the reader mangled — "(651 (9%)" for CGST, "LOST (9%)" for SGST — is
+  // still a tax line: two lines at the same rate on an Indian bill are CGST and SGST.
+  const taxish = extras.filter(e => e._pct && !/^(cgst|sgst|gst|vat|tax)\b/i.test(String(e.label || '').trim()));
+  if (taxish.length) {
+    const rates = taxish.map(e => e._pct);
+    const sameRate = rates.every(r => r === rates[0]);
+    taxish.forEach((e, k) => {
+      if (taxish.length === 2 && sameRate) e.label = k === 0 ? 'CGST' : 'SGST';
+      else e.label = `GST ${e._pct}%`;
+    });
+  }
+
   // CGST and SGST are always equal at the same rate: fill in the one OCR dropped
   const find = (re) => extras.find(e => re.test(e.label));
   for (const [miss, other] of [[/sgst/i, /cgst/i], [/cgst/i, /sgst/i]]) {
@@ -427,8 +472,117 @@ export function parseBillText(text) {
     items.length = 0;
     items.push(...kept);
   }
+  unifyNearNames(items);
+  // The rupee sign read as a digit: on the photographed bill every printed amount came back with
+  // one extra leading digit (₹538.00 -> 3538.00, ₹3,647.00 -> 23,647.00). No single line can prove
+  // that, but the bill's own arithmetic can: dropping one leading digit from every amount makes
+  // items = Sub Total and items + charges = Total. Only then is the repair applied.
+  if (billTotal != null || printedSubtotal != null) {
+    const fixed = repairLeadingDigits(items, extras, printedSubtotal, billTotal);
+    if (fixed) {
+      items.length = 0; items.push(...fixed.items);
+      extras.length = 0; extras.push(...fixed.extras);
+      printedSubtotal = fixed.printedSubtotal; billTotal = fixed.billTotal;
+    }
+  }
+  for (const e of extras) delete e._pct;
   // the marker is only used inside this function
-  return { items: items.map(({ rejectedFrom, ...it }) => it), billTotal, printedSubtotal, extras, ignored };
+  return { items: items.map(({ rejectedFrom, ...it }) => it), billTotal, printedSubtotal, extras, ignored, repaired: extras.some(e => e.repaired) || items.some(i => i.repaired) };
+}
+
+// "Veg Biryani" on one line and "Veq Biryani" on the next are one dish, not two: two names that
+// differ by a single character are the same name, and the spelling used more often on the bill
+// wins. The rows stay separate — only the name is unified.
+function unifyNearNames(items) {
+  const oneApart = (a, b) => {
+    a = a.toLowerCase(); b = b.toLowerCase();
+    if (a === b) return false;
+    if (a.length === b.length) {
+      let diff = 0;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && ++diff > 1) return false;
+      return diff === 1;
+    }
+    if (Math.abs(a.length - b.length) !== 1) return false;
+    const [s, l] = a.length < b.length ? [a, b] : [b, a];
+    let i = 0, j = 0, skip = 0;
+    while (i < s.length && j < l.length) {
+      if (s[i] === l[j]) { i++; j++; continue; }
+      if (++skip > 1) return false;
+      j++;
+    }
+    return true;
+  };
+  const counts = new Map();
+  for (const it of items) counts.set(it.name.toLowerCase(), (counts.get(it.name.toLowerCase()) || 0) + 1);
+  const canon = [];   // [{ name, key }] in the order they were seen
+  for (const it of items) {
+    const key = it.name.toLowerCase();
+    const twin = canon.find(c => oneApart(c.key, key));
+    if (!twin) { canon.push({ name: it.name, key }); continue; }
+    const twinCount = counts.get(twin.key) || 0, myCount = counts.get(key) || 0;
+    if (myCount > twinCount) { twin.name = it.name; twin.key = key; }
+    it.name = twin.name;
+  }
+}
+
+// drop the first digit of an amount, in paise, so "3538.00" -> "538.00"
+function dropFirstDigit(v) {
+  if (v == null || !Number.isFinite(v) || v <= 0) return null;
+  const paise = String(Math.round(v * 100));
+  if (paise.length < 4) return null;
+  const rest = Number(paise.slice(1)) / 100;
+  return rest > 0 ? round2(rest) : null;
+}
+
+// Search the two readings of the bill — as read, and with one leading digit taken off every
+// amount — for the one that reconciles with the printed Sub Total and Total. Returns null unless
+// exactly one non-trivial combination reconciles and the bill as read does not already reconcile.
+function repairLeadingDigits(items, extras, printedSubtotal, billTotal) {
+  if (!items.length || items.some(i => i.price == null)) return null;
+  const lineTotals = items.map(i => round2(i.price * i.qty));
+  const chargeAmts = extras.map(e => e.amount);
+  const pick = (v, strip) => (strip ? (dropFirstDigit(v) ?? v) : v);
+  const sumOf = (arr, strip) => round2(arr.reduce((a, v) => a + pick(v, strip), 0));
+  const close = (a, b) => Math.abs(a - b) <= 0.01;
+  const solves = (fi, fc, fs, ft) => {
+    const S = sumOf(lineTotals, fi), C = sumOf(chargeAmts, fc);
+    const sub = pick(printedSubtotal, fs), tot = pick(billTotal, ft);
+    if (sub == null && tot == null) return false;
+    if (sub != null && !close(S, sub)) return false;
+    if (tot != null && !close(S + C, tot)) return false;
+    return true;
+  };
+  if (solves(false, false, false, false)) return null;   // the bill as read already adds up
+  const hits = [];
+  for (const fi of [false, true]) for (const fc of [false, true]) for (const fs of [false, true]) for (const ft of [false, true]) {
+    if (!fi && !fc && !fs && !ft) continue;
+    if (solves(fi, fc, fs, ft)) hits.push({ fi, fc, fs, ft, cost: [fi, fc, fs, ft].filter(Boolean).length });
+  }
+  if (!hits.length) return null;
+  hits.sort((a, b) => a.cost - b.cost);
+  if (hits.length > 1 && hits[1].cost === hits[0].cost) return null;   // ambiguous: never guess
+  const h = hits[0];
+  const nextItems = items.map((it, k) => {
+    if (!h.fi) return it;
+    const total = dropFirstDigit(lineTotals[k]);
+    if (total == null) return it;
+    return { ...it, price: tidyPrice(total / it.qty), repaired: true };
+  });
+  const nextExtras = extras.map((e, k) => (h.fc && dropFirstDigit(chargeAmts[k]) != null ? { ...e, amount: dropFirstDigit(chargeAmts[k]), repaired: true } : e));
+  return { items: nextItems, extras: nextExtras, printedSubtotal: h.fs ? dropFirstDigit(printedSubtotal) : printedSubtotal, billTotal: h.ft ? dropFirstDigit(billTotal) : billTotal };
+}
+
+// 538 / 2 -> 269, 747 / 3 -> 249 (never 249.00000000000003)
+function tidyPrice(v) { return round2(v); }
+
+// a line that carries no money and is short enough to be the second half of the name above it
+function isContinuation(norm) {
+  const n = String(norm).trim();
+  if (!n || /\d/.test(n)) return false;
+  if (!/^[a-zA-Z\u0900-\u097F][a-zA-Z\u0900-\u097F\s.&'-]*$/.test(n)) return false;
+  const words = n.split(/\s+/);
+  if (words.length > 4) return false;
+  return !(NOISE_RE.test(n) || FOOTER_RE.test(n) || CONTACT_RE.test(n) || EXTRA_RE.test(n) || SUBTOTAL_RE.test(n) || TOTAL_WORD_RE.test(n));
 }
 
 // the label of a charge line: its words, without the numbers and the rate

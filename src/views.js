@@ -420,7 +420,7 @@ export function fixedLabel(amount, inrFmt = inr) {
  * rows: [{ id, name, qty, unitPrice, lineTotal, flagged, reason }]
  * charges: [{ id, label, amount }]
  */
-export function scanReview({ source = 'ai', items = [], charges = [], billTotal = null } = {}, inrFmt = inr) {
+export function scanReview({ source = 'ai', items = [], charges = [], billTotal = null, repaired = false } = {}, inrFmt = inr) {
   const rows = (items || []).map(it => {
     const qty = Number(it.qty) > 0 ? Number(it.qty) : 1;
     const lineTotal = it.lineTotal == null || it.lineTotal === '' ? null : Number(it.lineTotal);
@@ -471,5 +471,10 @@ export function scanReview({ source = 'ai', items = [], charges = [], billTotal 
   else if (matches) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} — matches the bill total of ${inrFmt(total)}.`;
   else if (difference > 0) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)} — ${inrFmt(difference)} unaccounted for. Fix the lines marked below.`;
   else message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)} — ${inrFmt(-difference)} too much. Fix the lines marked below.`;
-  return { source, rows, charges: chargeRows, count: n, itemsSum, chargesSum, sum, total, difference, matches, flagged, message };
+  // a reading that had to be rescaled is said out loud: the amounts on screen are right, but
+  // they are not the digits the camera saw, and the person checking the lines deserves to know
+  const note = repaired && n
+    ? 'The ₹ sign came through as a digit on this photo, so every amount was one digit too long — each line was corrected against the printed Sub Total and Total.'
+    : '';
+  return { source, rows, charges: chargeRows, count: n, itemsSum, chargesSum, sum, total, difference, matches, flagged, message, note };
 }
