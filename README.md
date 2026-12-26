@@ -2,10 +2,7 @@
 
 Split any bill, barabar — and settle up over UPI, with no login.
 
-**Live:** [https://billbarabar.vercel.app/](https://billbarabar.vercel.app/) — the landing page.
-The tool itself is at [/app.html](https://billbarabar.vercel.app/app.html).
-
-See [REBRAND.md](REBRAND.md) for the rename, the palette and the photo slots still to fill.
+**Live:** https://billbarabar.vercel.app/ 
 
 ## Problem
 
