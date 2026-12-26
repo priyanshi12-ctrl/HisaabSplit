@@ -51,9 +51,9 @@ test('repay: a part payment is saved, shown, and only the rest is asked for', as
   assert.equal(saved[0].amount, 50);
 
   const t = track(app);
-  assert.match(app.text(t), /₹50 paid of ₹112\.50 — ₹62\.50 left/);
+  assert.match(app.text(t), /₹50 paid of ₹112\.50, ₹62\.50 left/);
   assert.equal(app.$$('#settleList .settle-item.st-partial').length, 1);
-  assert.match(app.text(t.querySelector('.pay-entries')), /— ₹50/);
+  assert.match(app.text(t.querySelector('.pay-entries')), /, ₹50/);
 
   // the pay link, the QR and the reminder all ask for the ₹62.50 that is left
   const link = app.$('#settleList .pay-link');
@@ -67,7 +67,7 @@ test('repay: a part payment is saved, shown, and only the rest is asked for', as
   assert.doesNotMatch(msg, /112\.50/);
   // the shared summary carries the rest too
   assert.match(summaryWhatsappText(app), /Ravi pays Sunita ₹62\.50/);
-  assert.equal(app.toast(), 'Ravi paid ₹50 — ₹62.50 left');
+  assert.equal(app.toast(), 'Ravi paid ₹50, ₹62.50 left');
 
   // the status line above the list counts it
   assert.match(app.text(app.$('#payTotals')), /₹50 of ₹112\.50 settled/);
@@ -91,19 +91,19 @@ test('repay: zero, a negative amount and more than is owed are refused, and noth
 test('repay: Mark fully paid closes the request, and Undo brings it back', async () => {
   const app = await chaiOwed();
   markBtn(app).click();
-  assert.match(app.toast(), /marked as paying the rest — ₹112\.50/);
+  assert.match(app.toast(), /marked as paying the rest, ₹112\.50/);
   assert.match(app.text(track(app)), /paid in full/);
   assert.equal(app.$$('#settleList .settle-item.st-paid').length, 1);
   assert.equal(app.$('#settleList .pay-link'), null, 'no pay link when nothing is owed');
   assert.equal(app.$$('#settleList a[href^="upi:"]').length, 0);
   assert.equal(app.$$('#settleList a[href^="https://wa.me/"]').length, 0, 'and no reminder either');
-  assert.match(app.text(app.$('#settleList')), /Paid in full — nothing left to ask for\./);
+  assert.match(app.text(app.$('#settleList')), /Paid in full, nothing left to ask for\./);
   assert.doesNotMatch(summaryWhatsappText(app), /Ravi pays Sunita/);
   assert.match(summaryWhatsappText(app), /Every settlement payment has been marked as paid/);
   assert.match(app.text(app.$('#payTotals')), /everything is settled/);
 
   undoBtn(app).click();
-  assert.match(app.toast(), /Undone — ₹112\.50 is owed again/);
+  assert.match(app.toast(), /Undone, ₹112\.50 is owed again/);
   assert.match(app.text(track(app)), /₹112\.50 to go/);
   assert.ok(app.$('#settleList .pay-link'), 'the pay link is back');
   assert.deepEqual(app.saved().payments, {}, 'and nothing is left in storage');
@@ -128,7 +128,7 @@ test('repay: two part payments add up, and the third is refused once the rest is
   assert.match(app.text(app.$('#payTotals')), /edited after these payments were recorded/);
   assert.match(app.text(app.$('#payTotals')), /recalculated/);
   const st = app.text(app.$('#settleList'));
-  assert.match(st, /₹112\.50 paid of ₹150 — ₹37\.50 left/, 'the larger bill leaves ₹37.50 to pay');
+  assert.match(st, /₹112\.50 paid of ₹150, ₹37\.50 left/, 'the larger bill leaves ₹37.50 to pay');
   assert.equal(app.$$('#settleList .settle-item.st-partial').length, 1);
   const link = app.$('#settleList .pay-link');
   assert.equal(new URLSearchParams(link.textContent.split('?')[1]).get('am'), '37.50', 'and the link carries the new remaining');
@@ -155,7 +155,7 @@ test('repay: a marked payment survives a reload', async () => {
 
   const again = await bootApp(store);          // a real refresh: same localStorage, fresh page
   goStep(again, 4);
-  assert.match(again.text(track(again)), /₹50 paid of ₹112\.50 — ₹62\.50 left/);
+  assert.match(again.text(track(again)), /₹50 paid of ₹112\.50, ₹62\.50 left/);
   const remind = again.$$('#settleList a').find(a => /wa\.me/.test(a.href));
   assert.match(decodeURIComponent(remind.href.split('text=')[1]), /62\.50/);
   assert.deepEqual(again.errors, []);
@@ -252,7 +252,7 @@ test('repay: an unsaved bill on screen needs a second tap before a saved one rep
   const row = app.$$('#billsPanel .bill-item')[0];
   const open = [...row.querySelectorAll('button')].find(b => b.textContent === 'Open');
   open.click();
-  assert.match(app.toast(), /not saved — tap Open again/);
+  assert.match(app.toast(), /not saved, tap Open again/);
   assert.equal(app.saved().title, 'Bill', 'still the bill on screen');
   open.click();
   assert.match(app.toast(), /Opened “Gupta Chai Stall”/);

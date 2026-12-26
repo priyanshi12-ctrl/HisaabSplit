@@ -1,6 +1,6 @@
 // The second photographed bill, as the phone's own reader handed it over.
 //
-// The paper: Blueleaf Bistro, 101 Riverfront Lane, table 13, six lines —
+// The paper: Blueleaf Bistro, 101 Riverfront Lane, table 13, six lines –
 //   Masala Dosa 2 × 269, Veg Biryani 3 × 249, Paneer Butter Masala 1 × 295,
 //   Veg Biryani 2 × 395, Hakka Noodles 2 × 439, Butter Naan 1 × 399,
 //   Sub Total ₹3,647.00, CGST ₹328.23, SGST ₹328.23, Total ₹4,303.46.
@@ -8,8 +8,8 @@
 // The reading is in tests/fixtures/bistro-ocr.txt, untouched: it is the dump of the browser's
 // Tesseract on the real photo (WhatsApp Image 2026-12-25 at 14.48.23.jpeg), blank lines and all.
 // Three things in it are worth naming, because each one broke a different part of the reader:
-//   * the ₹ of every amount came through as an extra leading digit — ₹538.00 became 3538.00,
-//     ₹3,647.00 became 23,647.00 — so no single line can be trusted on its own;
+//   * the ₹ of every amount came through as an extra leading digit, ₹538.00 became 3538.00,
+//     ₹3,647.00 became 23,647.00, so no single line can be trusted on its own;
 //   * the multiplier was read as « and as + ("2 « Veq Biryani", "2 + Hakka Noodles");
 //   * the tax labels came through as "(651 (9%)" for CGST and "LOST (9%)" for SGST.
 // There is no Item/Price/Qty/Total header on this bill, which is why the address, the customer and
@@ -53,7 +53,7 @@ test('bistro: no address, customer, payment, receipt or thank-you line becomes a
   assert.equal(read().items.length, 6);
 });
 
-test('bistro: every line carries a real amount — nothing is left at "? ₹"', () => {
+test('bistro: every line carries a real amount, nothing is left at "? ₹"', () => {
   for (const it of read().items) {
     assert.equal(typeof it.price, 'number', `${it.name} has a price`);
     assert.ok(it.price > 0 && it.price < 10000, `${it.name} is ₹${it.price}`);
@@ -65,17 +65,17 @@ test('bistro: every line carries a real amount — nothing is left at "? ₹"', 
 test('bistro: the ₹ read as a digit is undone from the printed Sub Total and Total', () => {
   const r = read();
   assert.equal(r.repaired, true, 'the reading had to be rescaled, and says so');
-  // as read: 3538, 1747, 1295, 2790, 2878, 1399 — each one digit too long
+  // as read: 3538, 1747, 1295, 2790, 2878, 1399, each one digit too long
   const asRead = [3538, 1747, 1295, 2790, 2878, 1399];
   assert.equal(asRead.reduce((a, b) => a + b, 0), 13647, 'the digits the camera saw');
   // ...and one digit off every line is exactly the printed Sub Total
   assert.equal(asRead.map(withoutFirstDigit).reduce((a, b) => a + b, 0), 3647);
 });
 
-// "3538" with its first digit taken off is 538 — the same operation the parser performs
+// "3538" with its first digit taken off is 538, the same operation the parser performs
 const withoutFirstDigit = (v) => Number(String(v).slice(1));
 
-test('bistro: the repair only happens when the bill reconciles — a bill that already adds up is left alone', () => {
+test('bistro: the repair only happens when the bill reconciles, a bill that already adds up is left alone', () => {
   const clean = `SHREE PANEER PALACE
 Item            Price   Qty   Total
 Panner Masala   180     1     180
@@ -123,7 +123,7 @@ test('bistro: two spellings of one dish are read as one name, and both rows stay
   assert.deepEqual(biryani.map(i => [i.qty, i.price]), [[3, 249], [2, 395]], 'the rows were not merged');
 });
 
-test('bistro: mangled tax labels are still taxes — two lines at one rate are CGST and SGST', () => {
+test('bistro: mangled tax labels are still taxes, two lines at one rate are CGST and SGST', () => {
   const r = read();
   assert.deepEqual(r.extras.map(e => e.label), ['CGST', 'SGST']);
   assert.deepEqual(r.extras.map(e => e.amount), [328.23, 328.23]);

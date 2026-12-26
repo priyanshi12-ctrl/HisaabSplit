@@ -7,7 +7,7 @@
 // worked out again from scratch.
 //
 // This module is shared by api/scan.js (server side) and the browser, and it touches nothing
-// except plain JavaScript — no DOM, no network.
+// except plain JavaScript, no DOM, no network.
 
 export const SCAN_LIMITS = {
   maxImageBytes: 4 * 1024 * 1024,   // the compressed photo that may be uploaded
@@ -22,7 +22,7 @@ export const SCAN_LIMITS = {
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 
-/** SCAN_PROMPT — what the vision model is told. One JSON object, no prose, no totals guessed. */
+/** SCAN_PROMPT, what the vision model is told. One JSON object, no prose, no totals guessed. */
 export const SCAN_PROMPT = [
   'You read Indian restaurant and shop bills from a photo and return one JSON object.',
   'Return JSON only, with no explanation and no markdown fences, in exactly this shape:',
@@ -41,7 +41,7 @@ export const SCAN_PROMPT = [
   'If the photo is not a bill, or nothing is readable, return {"items":[],"charges":[],"billTotal":null}.',
 ].join('\n');
 
-/** asAmount(v) — ₹1,240.50 / "1240.5" / "1,240/-" → 1240.5, anything else → null. */
+/** asAmount(v), ₹1,240.50 / "1240.5" / "1,240/-" → 1240.5, anything else → null. */
 export function asAmount(v) {
   if (typeof v === 'number') return isFinite(v) ? round2(v) : null;
   if (v == null) return null;
@@ -54,21 +54,21 @@ export function asAmount(v) {
   return isFinite(n) ? round2(n) : null;
 }
 
-/** asQty(v) — a whole count from 1 to SCAN_LIMITS.maxQty; missing, 0 or junk becomes 1. */
+/** asQty(v), a whole count from 1 to SCAN_LIMITS.maxQty; missing, 0 or junk becomes 1. */
 export function asQty(v) {
   const n = typeof v === 'number' ? v : asAmount(v);
   if (n == null || !isFinite(n) || n < 1) return 1;
   return Math.min(SCAN_LIMITS.maxQty, Math.floor(n));
 }
 
-/** cleanName(v) — one line, at most 40 characters; empty names are refused. */
+/** cleanName(v), one line, at most 40 characters; empty names are refused. */
 export function cleanName(v) {
   const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, SCAN_LIMITS.maxNameLength);
   return s;
 }
 
 /**
- * parseScanJSON(raw) — the object out of whatever the model said.
+ * parseScanJSON(raw), the object out of whatever the model said.
  * Accepts an object, or a string that may carry ```json fences or a sentence around the JSON.
  * Returns null when there is no object in there.
  */
@@ -88,7 +88,7 @@ export function parseScanJSON(raw) {
 }
 
 /**
- * validateScan(raw) — the model's answer turned into something the app can use.
+ * validateScan(raw), the model's answer turned into something the app can use.
  * Returns:
  *   { ok:true, items:[{name,qty,lineTotal,unitPrice}], charges:[{label,amount}], billTotal,
  *     sum, difference, mismatch, dropped, problems }
@@ -125,7 +125,7 @@ export function validateScan(raw) {
     const label = cleanName(source.label ?? source.name);
     const amount = asAmount(source.amount ?? source.value ?? source.total);
     if (!label || amount == null || amount === 0) { dropped += 1; continue; }
-    // a discount always takes money off, and anything else always adds — however it was signed
+    // a discount always takes money off, and anything else always adds, however it was signed
     // a discount always takes money off; a round-off may genuinely be printed negative ("Round Off
     // -0.50") and is kept as it was read; anything else adds
     const roundOff = /round\s*off|roundoff/i.test(label);
@@ -149,7 +149,7 @@ export function validateScan(raw) {
   // Prices that already include the tax. A pharmacy bill prints "MRP inclusive of GST" and then
   // lists CGST/SGST underneath: the printed line amounts already add up to the printed total, and
   // only adding those tax lines pushes the bill over it. The bill's own arithmetic proves which
-  // it is — items alone = total, items + tax ≠ total — so the tax lines are kept for the record
+  // it is, items alone = total, items + tax ≠ total, so the tax lines are kept for the record
   // but are not added a second time.
   const itemsSum = round2(items.reduce((a, i) => a + (i.lineTotal || 0), 0));
   const chargesSum = round2(charges.reduce((a, c) => a + c.amount, 0));
@@ -168,12 +168,12 @@ export function validateScan(raw) {
   return { ok: true, items, charges, included, billTotal, sum, difference, mismatch, dropped, problems };
 }
 
-/** scanSourceLabel(kind) — what the review says about where the reading came from. */
+/** scanSourceLabel(kind), what the review says about where the reading came from. */
 export function scanSourceLabel(kind) {
   return kind === 'ai'
-    ? 'Read by AI scanning — check every line before you split'
-    : 'Read on your device — check every line before you split';
+    ? 'Read by AI scanning, check every line before you split'
+    : 'Read on your device, check every line before you split';
 }
 
-/** SCAN_NOTE — the sentence shown next to the scanning controls, and in the privacy text. */
+/** SCAN_NOTE, the sentence shown next to the scanning controls, and in the privacy text. */
 export const SCAN_NOTE = 'AI scanning sends the photo to a scanning service (not stored by us); switch it off and the photo is read on your device.';

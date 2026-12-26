@@ -1,6 +1,6 @@
 // Tiny fake-DOM harness to run the real src/main.js under Node (jsdom).
 // Each bootApp() is a fresh "page load": its own module instance, its own window,
-// sharing one localStorage map — so tests can genuinely reload the app like a browser refresh.
+// sharing one localStorage map, so tests can genuinely reload the app like a browser refresh.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';

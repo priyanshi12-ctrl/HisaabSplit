@@ -16,11 +16,11 @@ const ORIGIN = 'https://hisaabsplit.test';
 const RAHUL = { id: 'a', name: 'Rahul', color: '#111' };
 const PRIYA = { id: 'b', name: 'Priya', color: '#222', upi: 'priya@okhdfcbank' };
 
-// Rahul owes Priya ₹300 — one transfer, with a pay link to Priya's own UPI ID.
+// Rahul owes Priya ₹300, one transfer, with a pay link to Priya's own UPI ID.
 const transfer = () => ({
   from: RAHUL, to: PRIYA, amount: 300, payee: 'Priya',
-  upiLink: upiLink({ vpa: PRIYA.upi, payee: 'Priya', amount: 300, note: 'Dinner — settle up' }),
-  payUrl: payPageLink(ORIGIN, { vpa: PRIYA.upi, payee: 'Priya', amount: 300, note: 'Dinner — settle up' }),
+  upiLink: upiLink({ vpa: PRIYA.upi, payee: 'Priya', amount: 300, note: 'Dinner, settle up' }),
+  payUrl: payPageLink(ORIGIN, { vpa: PRIYA.upi, payee: 'Priya', amount: 300, note: 'Dinner, settle up' }),
   needsReceiverUpi: false,
 });
 
@@ -44,7 +44,7 @@ test('payments: a part payment makes it partial, and the remaining is exact', ()
   assert.equal(st.entries.length, 1);
   assert.equal(st.entries[0].date, '2026-12-20');
   assert.equal(st.entries[0].owed, 300, 'what was owed when it was recorded is kept');
-  assert.match(statusText(st), /₹120\.50 paid of ₹300 — ₹179\.50 left/);
+  assert.match(statusText(st), /₹120\.50 paid of ₹300, ₹179\.50 left/);
 });
 
 test('payments: paying the rest by hand makes it paid, and nothing is left', () => {
@@ -170,7 +170,7 @@ test('payments: the shared summary lists only what is still to be paid', () => {
   const doneText = summaryText(done);
   assert.doesNotMatch(doneText, /Rahul pays/);
   assert.doesNotMatch(doneText, /Pay: /);
-  assert.match(doneText, /Every settlement payment has been marked as paid — nothing is left to send\./);
+  assert.match(doneText, /Every settlement payment has been marked as paid, nothing is left to send\./);
 });
 
 test('payments: a non-settlement model is left alone', () => {

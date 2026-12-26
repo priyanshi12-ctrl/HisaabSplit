@@ -1,10 +1,10 @@
-// Client-side bill OCR — tesseract.js loaded from CDN at runtime, local models when present.
+// Client-side bill OCR, tesseract.js loaded from CDN at runtime, local models when present.
 //
 // A phone photo of a bill is not something OCR reads well straight out of the camera: it is
 // sideways half the time, 4000 px wide, and lit unevenly. So every photo is prepared first:
 // orientation is taken from the EXIF tag, the long edge is capped, the image is turned to
 // grey, contrast is stretched and a threshold is applied. The prepared image is then read
-// twice — once with English only, once with English + Hindi — and the better reading wins,
+// twice, once with English only, once with English + Hindi, and the better reading wins,
 // because a printed bill is mostly English while a handwritten one often mixes in Hindi.
 
 const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js';
@@ -12,7 +12,7 @@ const LOCAL = { workerPath: '/ocr/worker.min.js', corePath: '/ocr/', langPath: '
 
 // The OCR engine and its language models can be shipped with the app (public/ocr/) so a scan works
 // offline and does not download 9 MB from a CDN. They are gitignored, so a deployment that has not
-// shipped them would answer 404 to the probe that looks for them — and that 404 showed up in the
+// shipped them would answer 404 to the probe that looks for them, and that 404 showed up in the
 // console of every scan. Asking is therefore opt-in: the dev server uses the local files because
 // they are on disk, and a production build uses them only when the build was told to
 // (VITE_OCR_LOCAL=1, which also means the files were shipped). Otherwise the CDN is used directly,
@@ -25,7 +25,7 @@ const ENV = (typeof import.meta !== 'undefined' && import.meta.env) || {};
 // A bill is a single column of text lines, sometimes a table: page segmentation mode 4.
 // (6, a uniform block, breaks bills with two columns such as "item ₹ / item ₹".)
 export const BILL_PSM = 4;
-// Long edge cap — enough for a bill, small enough for a phone to chew through.
+// Long edge cap, enough for a bill, small enough for a phone to chew through.
 export const MAX_EDGE = 1600;
 // Contrast: grey levels are stretched around this percentile before thresholding.
 export const CONTRAST_CLIP = 0.02;
@@ -33,7 +33,7 @@ export const CONTRAST_CLIP = 0.02;
 let workerPromise = null;
 
 /**
- * progressValue(p) — the 0..1 progress out of what Tesseract hands to its logger.
+ * progressValue(p), the 0..1 progress out of what Tesseract hands to its logger.
  * It sends an event object ({status, progress}), so reading it as a number printed
  * "Reading the bill… NaN%" for every photo. Returns null when there is no progress to show.
  */
@@ -53,7 +53,7 @@ async function loadTesseract() {
 // ---------------- what can be tested without a browser ----------------
 
 /**
- * otsuThreshold(hist) — the grey level (0..255) that best separates paper from ink.
+ * otsuThreshold(hist), the grey level (0..255) that best separates paper from ink.
  * hist is a 256-entry count of grey levels. Returns 127 for an image with no contrast.
  */
 export function otsuThreshold(hist) {
@@ -77,7 +77,7 @@ export function otsuThreshold(hist) {
 }
 
 /**
- * cropRect(sel, image) — the rectangle to cut out of the photo, in image pixels, clamped to
+ * cropRect(sel, image), the rectangle to cut out of the photo, in image pixels, clamped to
  * the image. sel is a selection in *display* pixels ({ x, y, w, h }) and image is
  * { width, height } of the displayed photo plus { naturalWidth, naturalHeight } of the file.
  * A selection smaller than a few pixels falls back to the whole photo.
@@ -101,7 +101,7 @@ export function cropRect(sel, image) {
 }
 
 /**
- * scoreBillText(text) — how much a reading looks like a bill. A line that ends in an amount
+ * scoreBillText(text), how much a reading looks like a bill. A line that ends in an amount
  * counts for the most, then amount-like numbers, then the words a bill prints ("total",
  * "gst", "bill"). Two readings of the same photo are compared with this.
  */
@@ -119,7 +119,7 @@ export function scoreBillText(text) {
 }
 
 /**
- * englishIsEnough(text) — is this English-only reading already a whole printed bill? Then the second
+ * englishIsEnough(text), is this English-only reading already a whole printed bill? Then the second
  * pass (the Hindi model asked over the same photo) is not worth the time, and asking it can only
  * add noise to an English bill: it reads "Paneer" as Devanagari fragments and "₹" as "2".
  * True when the reading has no Devanagari, at least two lines that name something and end in an
@@ -133,7 +133,7 @@ export function englishIsEnough(text) {
   return priced >= 2 && scoreBillText(t) >= 10;
 }
 
-/** pickBetterReadings({ eng, engHin }) — the reading with the higher bill score. */
+/** pickBetterReadings({ eng, engHin }), the reading with the higher bill score. */
 export function pickBetterReadings(readings) {
   const eng = String(readings?.eng || '');
   const engHin = String(readings?.engHin || '');
@@ -155,9 +155,9 @@ function makeCanvas(w, h) {
 }
 
 /**
- * preprocessPhoto(file) — the pixels OCR actually gets: orientation fixed, long edge capped,
+ * preprocessPhoto(file), the pixels OCR actually gets: orientation fixed, long edge capped,
  * grey, contrast stretched, thresholded. Returns a Blob (PNG), or the original file when the
- * browser cannot do it (very old browsers, no canvas) — OCR then runs on the raw photo.
+ * browser cannot do it (very old browsers, no canvas), OCR then runs on the raw photo.
  */
 export async function preprocessPhoto(file, opts = {}) {
   const maxEdge = opts.maxEdge || MAX_EDGE;
@@ -191,7 +191,7 @@ export async function preprocessPhoto(file, opts = {}) {
       hist[g]++;
     }
     const cut = otsuThreshold(hist);
-    // ink stays black, paper goes white — OCR likes flat, high-contrast paper
+    // ink stays black, paper goes white, OCR likes flat, high-contrast paper
     for (let p = 0, i = 0; p < grey.length; p++, i += 4) {
       const v = grey[p] > cut ? 255 : 0;
       data[i] = data[i + 1] = data[i + 2] = v;
@@ -206,12 +206,12 @@ export async function preprocessPhoto(file, opts = {}) {
 }
 
 /**
- * cropPhoto(file, rect) — cut the chosen rectangle out of the file (in image pixels, see
+ * cropPhoto(file, rect), cut the chosen rectangle out of the file (in image pixels, see
  * cropRect) and return a PNG Blob. Returns the file itself when this is not possible.
  */
 export async function cropPhoto(file, rect) {
   if (!rect || typeof document === 'undefined' || typeof createImageBitmap === 'undefined') return file;
-  // an empty rectangle means the size was lost on the way here — read the whole photo rather
+  // an empty rectangle means the size was lost on the way here, read the whole photo rather
   // than hand Tesseract a 0×0 canvas (which is what used to make a cropped read fail silently)
   if (!(rect.w >= 8) || !(rect.h >= 8)) return file;
   let bitmap;
@@ -254,7 +254,7 @@ async function getWorker(logger) {
 }
 
 /**
- * ocrImage(file, onProgress, opts) — read a bill from a photo.
+ * ocrImage(file, onProgress, opts), read a bill from a photo.
  * Runs the English-only reading and the English + Hindi reading on the same prepared image
  * and keeps the better one (see pickBetterReadings). onProgress gets 0..1.
  * Returns the text, or '' when nothing was read.

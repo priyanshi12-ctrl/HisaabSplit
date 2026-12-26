@@ -17,7 +17,7 @@ test('multiple payers settle with minimum transfers', () => {
   const shares = [A, B, C].map(p => ({ person: p, amount: 100, lines: [] }));
   const balances = computeBalances(shares, { a: '150', b: '150' });
   const t = settle(balances);
-  assert.equal(t.length, 2);                      // c pays a and b — never more than people−1
+  assert.equal(t.length, 2);                      // c pays a and b, never more than people−1
   assert.ok(t.every(x => x.from.id === 'c'));
   assert.equal(t.reduce((s, x) => s + Math.round(x.amount * 100), 0), 10000);
 });
@@ -33,13 +33,13 @@ test('transfers always zero out every balance, to the paisa', () => {
   for (const id of ['a', 'b', 'c']) assert.equal(pos[id], owed[id]);
 });
 
-test('already settled — no transfers', () => {
+test('already settled, no transfers', () => {
   const shares = [A, B].map(p => ({ person: p, amount: 50, lines: [] }));
   const t = settle(computeBalances(shares, { a: '50', b: '50' }));
   assert.equal(t.length, 0);
 });
 
-test('four people, messy payers — at most three payments', () => {
+test('four people, messy payers, at most three payments', () => {
   const shares = [A, B, C, D].map((p, i) => ({ person: p, amount: [120, 80, 150, 50][i], lines: [] }));
   const balances = computeBalances(shares, { a: '200', c: '200' });
   const t = settle(balances);

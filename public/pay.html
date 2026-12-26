@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Pay — BillBarabar</title>
+<title>Pay BillBarabar</title>
 <meta name="robots" content="noindex" />
 <style>
   body { font-family: system-ui, 'Mukta', sans-serif; background: #0b1f1e; color: #f7f5ec; display: flex; min-height: 100vh; align-items: center; justify-content: center; margin: 0; padding: 20px; box-sizing: border-box; }
@@ -42,7 +42,7 @@
   var upi = 'upi://pay?' + new URLSearchParams({ pa: pa, pn: pn || pa, am: amt, cu: 'INR', tn: tn.slice(0, 60) }).toString();
   el.innerHTML =
     '<div class="amt">₹' + amt + '</div>' +
-    '<p class="to">to ' + (pn ? esc(pn) : '—') + '</p>' +
+    '<p class="to">to ' + (pn ? esc(pn) : '–') + '</p>' +
     '<p class="vpa">' + esc(pa) + '</p>' +
     '<a class="btn" href="' + esc(upi) + '">Pay with UPI</a>' +
     '<div class="qr" id="qr"></div>' +

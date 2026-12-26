@@ -3,7 +3,7 @@
 // The bill: "Item / Price / Qty / Total" header, Panner Masala 1 → 180, Butter Naan 3 → 150,
 // Sub Total 329.50, CGST 8.25, SGST 8.25, Round Off −0.50, printed as "Mode: Cash Total 346".
 //
-// BILL_RAW is that bill as OCR hands it over — every line of the page, in page order, including the
+// BILL_RAW is that bill as OCR hands it over, every line of the page, in page order, including the
 // shop name, the invoice and table lines, the phone number and the footer.
 //
 // The real reading of the real photo is in tests/bill-ocr.test.js ("HOTEL CITY LITE", "Item Price",
@@ -120,7 +120,7 @@ test('a rate is never money, wherever the amount is printed', () => {
   assert.deepEqual(wrapped.extras.map(e => [e.label, e.amount]), [['CGST', 8.25], ['SGST', 8.25]]);
   assert.equal(wrapped.items.length, 1, 'the wrapped amount is not an item either');
   assert.equal(wrapped.billTotal, 346);
-  // and a line that is only a rate — a "%" the reader found on its own — is not an item
+  // and a line that is only a rate, a "%" the reader found on its own, is not an item
   const bare = parseBillText(`Item Qty Total\n1 Thali 330\nCGST\n2.5%\n8.25\nMode: Cash Total 346`);
   assert.deepEqual(bare.extras.map(e => [e.label, e.amount]), [['CGST', 8.25]]);
   assert.equal(bare.items.length, 1);
@@ -172,7 +172,7 @@ test('"Mode: Cash Total" and its cousins are the total, wherever the word sits',
     assert.equal(r.billTotal, 346, l);
     assert.equal(r.items.length, 2, `${l}: the total line is not an item`);
   }
-  // "Cash 346" with no "total" word is not the bill total — it is not claimed to be one
+  // "Cash 346" with no "total" word is not the bill total, it is not claimed to be one
   const cash = parseBillText('1 Thali 330\nMode: Cash 346');
   assert.equal(cash.billTotal, null);
 });
@@ -257,7 +257,7 @@ test('screen: the bill read on the device lands as 2 lines, 3 charges and a tota
 
 test('screen: a line the reader could not make add up is marked, and editing it clears the mark', async () => {
   const app = await bootApp(new Map());
-  // the price column came out as 2180 — the ₹ of ₹180 read as a 2
+  // the price column came out as 2180, the ₹ of ₹180 read as a 2
   app.window.__hsPhoto.setDeviceReader(async () => 'Item Price Qty Total\nPanner Masala 2180 1 180\nButter Naan 50 3 150\nMode: Cash Total 330');
   await app.window.__hsPhoto.read(new Blob([new Uint8Array(4000)], { type: 'image/jpeg' }), null, null);
 
@@ -329,7 +329,7 @@ test('screen: the real photo reading lands as the bill on the paper', async () =
 
 // A dhaba bill prints "Total Qty: 9" above the real total. The on-device reader mangled the
 // "Total Invoice Value" line beyond recognition, so the only line still matching a total was the
-// quantity count — and the app took ₹9 as the bill total for a ₹1,981 bill. A quantity line is
+// quantity count, and the app took ₹9 as the bill total for a ₹1,981 bill. A quantity line is
 // never a money total; if nothing else names the total, it is better to have none.
 test('a "Total Qty" line is never read as the bill total', () => {
   const bill = [

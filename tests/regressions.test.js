@@ -31,7 +31,7 @@ const own = (name, source) => `import assert from 'node:assert';\nimport * as am
 // =====================================================================
 // 1. ids: unique across page loads, duplicates in saved data are repaired
 // =====================================================================
-test('fix 1 — makeId never repeats, even in a fresh module instance (a reload)', async () => {
+test('fix 1, makeId never repeats, even in a fresh module instance (a reload)', async () => {
   const a = Array.from({ length: 500 }, () => makeId());
   const fresh = await import(new URL('../src/ids.js?reload=' + Date.now(), import.meta.url).href);
   const b = Array.from({ length: 500 }, () => fresh.makeId());
@@ -40,7 +40,7 @@ test('fix 1 — makeId never repeats, even in a fresh module instance (a reload)
   assert.ok(all.every(id => typeof id === 'string' && id.length > 5));
 });
 
-test('fix 1 — saved data with missing, repeated or cross-list ids is repaired', () => {
+test('fix 1, saved data with missing, repeated or cross-list ids is repaired', () => {
   let n = 0; const newId = () => 'new' + (++n);
   const saved = {
     people: [{ id: 'id1', name: 'Vidyut' }, { id: 'id1', name: 'Mohor' }, { name: 'Atharva' }, null, 'junk'],
@@ -68,7 +68,7 @@ test('fix 1 — saved data with missing, repeated or cross-list ids is repaired'
   assert.deepEqual(repairIds('junk'), 'junk');
 });
 
-test('fix 1 — normalizeState repairs a whole saved bill and leaves no duplicate ids', () => {
+test('fix 1, normalizeState repairs a whole saved bill and leaves no duplicate ids', () => {
   const messy = {
     v: STATE_V, title: '', mode: 'weird', step: 9, upi: 42, billTotal: -5,
     people: [{ id: 'a', name: 'Vidyut' }, { id: 'a', name: 'Mohor' }],
@@ -95,7 +95,7 @@ test('fix 1 — normalizeState repairs a whole saved bill and leaves no duplicat
   assert.deepEqual(S.items.map(i => i.id).includes(S.people[0].id), false);
 });
 
-test('fix 1 — RELOAD: an item added after refreshing the page gets a new id', async () => {
+test('fix 1, RELOAD: an item added after refreshing the page gets a new id', async () => {
   const store = new Map();
   let app = await bootApp(store);
   loadSample(app, 'restaurant');
@@ -113,13 +113,13 @@ test('fix 1 — RELOAD: an item added after refreshing the page gets a new id', 
   assert.equal(app.$$('#itemList .item-row').length, 5);
   assert.equal(app.$$('#itemList .i-name').map(i => i.value).join(','), 'Paneer Tikka,Butter Naan,Dal Makhani,Jeera Rice,Extra Roti');
 
-  app = await bootApp(store);                       // and again — still no collision
+  app = await bootApp(store);                       // and again, still no collision
   addItem(app, 'Lassi', '60');
   assert.equal(new Set(app.saved().items.map(i => i.id)).size, 6);
   assert.equal(app.$$('#itemList .item-row').length, 6);
 });
 
-test('fix 1 — RELOAD: a saved bill that already contains duplicate ids is repaired on load', async () => {
+test('fix 1, RELOAD: a saved bill that already contains duplicate ids is repaired on load', async () => {
   const store = new Map();
   // exactly what the old app could leave behind after a reload + add
   store.set('hisaabsplit', JSON.stringify({
@@ -138,7 +138,7 @@ test('fix 1 — RELOAD: a saved bill that already contains duplicate ids is repa
   assert.equal(new Set(app.saved().items.map(i => i.id)).size, 3);
 });
 
-test('fix 1 — RELOAD: people added after a refresh get new ids, and splitting still works', async () => {
+test('fix 1, RELOAD: people added after a refresh get new ids, and splitting still works', async () => {
   const store = new Map();
   let app = await bootApp(store);
   loadSample(app, 'chai');
@@ -151,7 +151,7 @@ test('fix 1 — RELOAD: people added after a refresh get new ids, and splitting 
   assert.equal(app.$$('#peopleChips .person-chip').length, 3);
 });
 
-test('fix 1 — a bill saved by an older version is discarded on load, the UPI ID is kept', () => {
+test('fix 1, a bill saved by an older version is discarded on load, the UPI ID is kept', () => {
   const old = JSON.stringify({ v: 2, title: 'Hotel Annapurna', items: [{ id: 'id1', name: 'Paneer Tikka', qty: 2, price: 240 }], people: [], upi: 'me@okhdfcbank', step: 4 });
   const S = loadState(old);
   assert.deepEqual(S.items, []);
@@ -171,30 +171,30 @@ onOriginal('ids collide after a reload (seq restarts at 1)', `
 `);
 
 // =====================================================================
-// 2. amounts paid must equal the bill total — otherwise shortfall/excess, no settlement
+// 2. amounts paid must equal the bill total, otherwise shortfall/excess, no settlement
 // =====================================================================
 const P = (id, name, upi) => ({ id, name, ...(upi ? { upi } : {}) });
 const SHARES = [P('a', 'Vidyut'), P('b', 'Mohor')].map(p => ({ person: p, amount: 100, lines: [] }));
 
-test('fix 2 — paidState: shortfall is shown and settlement is blocked', () => {
+test('fix 2, paidState: shortfall is shown and settlement is blocked', () => {
   const s = paidState(SHARES, { a: '60', b: '40' }, 200);
   assert.equal(s.entered, true);
   assert.equal(s.matches, false);
   assert.equal(s.paidTotal, 100);
   assert.equal(s.difference, 100);
   assert.deepEqual(s.transfers, []);
-  assert.match(s.message, /add up to ₹100 but the bill is ₹200 — ₹100 short\. Settlement is blocked/);
+  assert.match(s.message, /add up to ₹100 but the bill is ₹200, ₹100 short\. Settlement is blocked/);
 });
 
-test('fix 2 — paidState: excess is shown and settlement is blocked', () => {
+test('fix 2, paidState: excess is shown and settlement is blocked', () => {
   const s = paidState(SHARES, { a: '150', b: '100' }, 200);
   assert.equal(s.matches, false);
   assert.equal(s.difference, -50);
   assert.deepEqual(s.transfers, []);
-  assert.match(s.message, /add up to ₹250 but the bill is ₹200 — ₹50 extra\. Settlement is blocked/);
+  assert.match(s.message, /add up to ₹250 but the bill is ₹200, ₹50 extra\. Settlement is blocked/);
 });
 
-test('fix 2 — paidState: "All settled" only when the amounts paid equal the total', () => {
+test('fix 2, paidState: "All settled" only when the amounts paid equal the total', () => {
   const exact = paidState(SHARES, { a: '100', b: '100' }, 200);
   assert.equal(exact.matches, true);
   assert.deepEqual(exact.transfers, []);
@@ -205,7 +205,7 @@ test('fix 2 — paidState: "All settled" only when the amounts paid equal the to
   assert.equal(paidState(SHARES, { a: '100', b: '99.99' }, 200).difference, 0.01);
 });
 
-test('fix 2 — paidState: when the amounts match, the transfers clear every balance', () => {
+test('fix 2, paidState: when the amounts match, the transfers clear every balance', () => {
   const s = paidState(SHARES, { a: '200' }, 200);
   assert.equal(s.matches, true);
   assert.deepEqual(s.transfers.map(t => [t.from.id, t.to.id, t.amount]), [['b', 'a', 100]]);
@@ -213,7 +213,7 @@ test('fix 2 — paidState: when the amounts match, the transfers clear every bal
   assert.equal(paidState(SHARES, { a: '', b: 'abc' }, 200).entered, false);
 });
 
-test('fix 2 — paidState: paise-exact, "1,000" is 1000, negatives and junk count as not entered', () => {
+test('fix 2, paidState: paise-exact, "1,000" is 1000, negatives and junk count as not entered', () => {
   const three = ['a', 'b', 'c'].map((id, i) => ({ person: P(id, 'P' + i), amount: [33.34, 33.33, 33.33][i], lines: [] }));
   assert.equal(paidState(three, { a: '33.34', b: '33.33', c: '33.33' }, 100).matches, true);
   const big = [{ person: P('a', 'A'), amount: 600, lines: [] }, { person: P('b', 'B'), amount: 400, lines: [] }];
@@ -221,33 +221,33 @@ test('fix 2 — paidState: paise-exact, "1,000" is 1000, negatives and junk coun
   assert.equal(paidState(big, { a: '-100', b: 'x' }, 1000).entered, false);
 });
 
-test('fix 2 — screen: shortfall, excess and exact payment are shown correctly (real UI)', async () => {
+test('fix 2, screen: shortfall, excess and exact payment are shown correctly (real UI)', async () => {
   const app = await bootApp(new Map());
   loadSample(app, 'chai');                          // ₹225, Ravi + Sunita
   goStep(app, 4);
   const [ravi, sunita] = app.$$('#whoPaid .paid-amt');
   typeValue(app, ravi, '100'); typeValue(app, sunita, '0');
-  assert.match(app.text(app.$('#whoNote')), /add up to ₹100 but the bill is ₹225 — ₹125 short/);
+  assert.match(app.text(app.$('#whoNote')), /add up to ₹100 but the bill is ₹225, ₹125 short/);
   assert.equal(app.$('#whoNote').className, 'mismatch warn');
   assert.equal(app.$('#resultSettle').hidden, true, 'no settlement block while it is short');
   assert.doesNotMatch(app.text(app.$('#panel-4')), /All settled/);
 
   typeValue(app, sunita, '200');
-  assert.match(app.text(app.$('#whoNote')), /add up to ₹300 but the bill is ₹225 — ₹75 extra/);
+  assert.match(app.text(app.$('#whoNote')), /add up to ₹300 but the bill is ₹225, ₹75 extra/);
   assert.equal(app.$('#resultSettle').hidden, true);
   assert.doesNotMatch(app.text(app.$('#panel-4')), /All settled/);
 
   typeValue(app, ravi, '112.50'); typeValue(app, sunita, '112.50');
   assert.equal(app.$('#resultSettle').hidden, false);
   assert.match(app.text(app.$('#settleSummary')), /match the bill total of ₹225/);
-  assert.match(app.text(app.$('#settleList')), /All settled — nobody owes anything\./);
+  assert.match(app.text(app.$('#settleList')), /All settled, nobody owes anything\./);
 
-  // "paid full bill" sets exactly the total — settlement appears
+  // "paid full bill" sets exactly the total, settlement appears
   app.$$('#whoPaid .paid-full')[1].click();
   assert.equal(app.$('#resultSettle').hidden, false);
   assert.match(app.text(app.$('#settleList')), /Ravi pays Sunita ₹112\.50/);
   // Sunita paid the whole bill, so Ravi has to pay her. The chai-stall owner's UPI ID (ravi@okhdfcbank,
-  // at the top) is Ravi's, not Sunita's — it is never put on a payment to her
+  // at the top) is Ravi's, not Sunita's, it is never put on a payment to her
   assert.equal(app.$$('#settleList a.btn-primary').length, 0);
   assert.match(app.text(app.$('#settleList')), /No UPI ID for Sunita yet/);
   // once Sunita's own UPI ID is entered, the payment link is made out to Sunita with her own ID
@@ -272,17 +272,17 @@ const paidRows = (app) => app.$$('#whoPaid .paid-row');
 const upiLinkQuery = (href) => new URL(href.replace('upi://pay?', 'https://u/?')).searchParams;
 const chaiBill = (people) => ({ v: STATE_V, title: 'Gupta Chai Stall', items: [{ id: 'i1', name: 'Chai', qty: 3, price: 75, conf: 'ok' }], extras: [], billTotal: null, people, mode: 'equal', fixed: {}, paid: {}, upi: '', step: 4 });
 
-test('fix 3 — screen: before anyone paid everybody can say who paid, and nobody is asked to pay (real UI)', async () => {
+test('fix 3, screen: before anyone paid everybody can say who paid, and nobody is asked to pay (real UI)', async () => {
   const app = await bootApp(new Map());
   loadSample(app, 'restaurant');                  // Hotel Annapurna ₹819, Vidyut / Mohor / Atharva (nobody's UPI ID is known)
   goStep(app, 4);
   assert.match(whoNote(app), /^Who paid\? Enter what each person paid under “Who paid\?” below\.$/);
   assert.equal(app.$('#upiSetup').hidden, false);
-  assert.deepEqual(cardText(app), ['Vidyut ₹273 their share Equal share Nobody has said who paid yet — nobody is asked to pay.', 'Mohor ₹273 their share Equal share Nobody has said who paid yet — nobody is asked to pay.', 'Atharva ₹273 their share Equal share Nobody has said who paid yet — nobody is asked to pay.']);
+  assert.deepEqual(cardText(app), ['Vidyut ₹273 their share Equal share Nobody has said who paid yet, nobody is asked to pay.', 'Mohor ₹273 their share Equal share Nobody has said who paid yet, nobody is asked to pay.', 'Atharva ₹273 their share Equal share Nobody has said who paid yet, nobody is asked to pay.']);
   assert.deepEqual(linksShown(app).filter(h => /upi:|pay\.html/.test(h)), [], 'no pay link before it is known who paid');
   assert.equal(linksShown(app).filter(h => /wa\.me/.test(h)).length, 1, 'the only WhatsApp link is the one that shares the summary');
   assert.doesNotMatch(summaryWhatsappText(app), /Pay:|pay\.html/);
-  assert.match(summaryWhatsappText(app), /Hotel Annapurna — split summary\nVidyut: ₹273\nMohor: ₹273\nAtharva: ₹273\n\nWho paid\? Enter what each person paid under “Who paid\?” below\.\n\n— BillBarabar$/);
+  assert.match(summaryWhatsappText(app), /Hotel Annapurna · split summary\nVidyut: ₹273\nMohor: ₹273\nAtharva: ₹273\n\nWho paid\? Enter what each person paid under “Who paid\?” below\.\n\nBillBarabar$/);
   // the way out of "nobody has said who paid": one row per person, each with an amount box and a "paid full bill" button
   assert.equal(app.$('#settleWrap').hidden, false);
   assert.equal(paidRows(app).length, 3);
@@ -292,7 +292,7 @@ test('fix 3 — screen: before anyone paid everybody can say who paid, and nobod
   assert.deepEqual(app.errors, []);
 });
 
-test('fix 4 — screen: the UPI ID at the top is not used when it is not clear whose it is (real UI)', async () => {
+test('fix 4, screen: the UPI ID at the top is not used when it is not clear whose it is (real UI)', async () => {
   const app = await bootApp(new Map());
   loadSample(app, 'restaurant');
   goStep(app, 4);
@@ -306,13 +306,13 @@ test('fix 4 — screen: the UPI ID at the top is not used when it is not clear w
   assert.deepEqual(settleRows(app), ['Vidyut pays Mohor ₹273 Add Mohor\'s UPI IDRemind', 'Atharva pays Mohor ₹273 Add Mohor\'s UPI IDRemind']);
   assert.equal(app.$$('#settleList a[href^="upi:"]').length, 0);
   assert.match(app.text(app.$('#settleList')), /No UPI ID for Mohor yet/);
-  assert.match(app.text(app.$('#settleList')), /The UPI ID at the top is not used here — a pay link only uses the own UPI ID of the person who receives the money, entered under “Who paid\?” below\./);
+  assert.match(app.text(app.$('#settleList')), /The UPI ID at the top is not used here, a pay link only uses the own UPI ID of the person who receives the money, entered under “Who paid\?” below\./);
   assert.doesNotMatch(summaryWhatsappText(app), /someone|pay\.html/);
   assert.equal(app.$('#upiSetup').hidden, true);
   assert.deepEqual(app.errors, []);
 });
 
-test('fix 4 — screen: an own UPI ID is used on its own person\'s card only (real UI)', async () => {
+test('fix 4, screen: an own UPI ID is used on its own person\'s card only (real UI)', async () => {
   const store = new Map();
   let app = await bootApp(store, { saved: chaiBill([P('r', 'Ravi', 'ravi@okhdfcbank'), P('s', 'Sunita')]) });
   assert.equal(whoNote(app), 'Who paid? Enter what each person paid under “Who paid?” below.');
@@ -322,8 +322,8 @@ test('fix 4 — screen: an own UPI ID is used on its own person\'s card only (re
   assert.equal(upiLinkQuery(hrefs[0]).get('pn'), 'Ravi');
   assert.equal(upiLinkQuery(hrefs[0]).get('am'), '112.50');
   assert.equal(upiLinkQuery(hrefs[0]).get('pn') === 'Gupta Chai Stall', false);
-  assert.match(cardText(app)[0], /^Ravi ₹112\.50 their share Equal share Ravi receives the money — nothing to pay here\.UPI requestThis request is made out to you, with your own UPI ID — nothing to pay on this card\.$/);
-  assert.match(cardText(app)[1], /^Sunita ₹112\.50 their share Equal share Or say who paid under “Who paid\?” below — the money goes to Ravi\.$/);
+  assert.match(cardText(app)[0], /^Ravi ₹112\.50 their share Equal share Ravi receives the money, nothing to pay here\.UPI requestThis request is made out to you, with your own UPI ID, nothing to pay on this card\.$/);
+  assert.match(cardText(app)[1], /^Sunita ₹112\.50 their share Equal share Or say who paid under “Who paid\?” below, the money goes to Ravi\.$/);
   assert.doesNotMatch(cardText(app)[1], /ravi/);
   assert.match(summaryWhatsappText(app), /Who paid\?/);
   assert.doesNotMatch(summaryWhatsappText(app), /pay\.html/);
@@ -347,7 +347,7 @@ test('fix 4 — screen: an own UPI ID is used on its own person\'s card only (re
   assert.deepEqual(app.errors, []);
 });
 
-test('fix 4 — screen: two people with the same own UPI ID — no link is made, and it is said (real UI)', async () => {
+test('fix 4, screen: two people with the same own UPI ID, no link is made, and it is said (real UI)', async () => {
   const app = await bootApp(new Map(), { saved: chaiBill([P('r', 'Ravi', 'same@okhdfcbank'), P('s', 'Sunita', 'same@okhdfcbank')]) });
   assert.match(whoNote(app), /Ravi and Sunita have entered the same UPI ID, so it is not used for pay links\./);
   assert.deepEqual(linksShown(app).filter(h => /^upi:|pay\.html/.test(h)), []);
@@ -360,20 +360,20 @@ test('fix 4 — screen: two people with the same own UPI ID — no link is made,
   assert.deepEqual(app.errors, []);
 });
 
-test('fix 3 — screen: amounts paid entered -> settlement only, each with its own pay link (real UI)', async () => {
+test('fix 3, screen: amounts paid entered -> settlement only, each with its own pay link (real UI)', async () => {
   const app = await bootApp(new Map());
   loadSample(app, 'restaurant');                  // ₹819, Vidyut / Mohor / Atharva
   goStep(app, 4);
   app.$$('#whoPaid .paid-full')[0].click();      // Vidyut paid the whole bill
-  assert.equal(app.$$('#resultCards .result-card').length, 1, 'the share cards are gone — only the summary card is left');
+  assert.equal(app.$$('#resultCards .result-card').length, 1, 'the share cards are gone, only the summary card is left');
   assert.deepEqual(settleRows(app), ['Mohor pays Vidyut ₹273 Add Vidyut\'s UPI IDRemind', 'Atharva pays Vidyut ₹273 Add Vidyut\'s UPI IDRemind']);
-  assert.match(app.text(app.$('#settleSummary')), /^Amounts paid match the bill total of ₹819\. Vidyut paid the bill — 2 payments will square everyone up\.$/);
+  assert.match(app.text(app.$('#settleSummary')), /^Amounts paid match the bill total of ₹819\. Vidyut paid the bill, 2 payments will square everyone up\.$/);
   assert.equal(app.$('#upiSetup').hidden, true);
   assert.deepEqual(linksShown(app).filter(h => /^upi:|pay\.html/.test(h)), [], 'no pay link until the receiver has his own UPI ID');
   let t = summaryWhatsappText(app);
-  assert.match(t, /Settle up:\nMohor pays Vidyut ₹273\nAtharva pays Vidyut ₹273\n\n— BillBarabar$/);
+  assert.match(t, /Settle up:\nMohor pays Vidyut ₹273\nAtharva pays Vidyut ₹273\n\nBillBarabar$/);
   assert.doesNotMatch(t, /pay\.html/);
-  // one UPI ID box per person — each is that person's own
+  // one UPI ID box per person, each is that person's own
   const boxes = app.$$('#whoPaid .paid-upi');
   assert.deepEqual(boxes.map(b => b.getAttribute('aria-label')), ['UPI ID of Vidyut', 'UPI ID of Mohor', 'UPI ID of Atharva']);
   // Vidyut's own UPI ID -> both payments to him have a link, made out to Vidyut, with his ID
@@ -395,7 +395,7 @@ test('fix 3 — screen: amounts paid entered -> settlement only, each with its o
   assert.deepEqual(app.errors, []);
 });
 
-test('fix 4 — screen: an own UPI ID is for that person only (real UI)', async () => {
+test('fix 4, screen: an own UPI ID is for that person only (real UI)', async () => {
   const app = await bootApp(new Map());
   loadSample(app, 'restaurant');
   goStep(app, 4);
@@ -408,7 +408,7 @@ test('fix 4 — screen: an own UPI ID is for that person only (real UI)', async 
   assert.ok(!/Mohor pays/.test(app.text(app.$('#settleList'))), 'Mohor paid, so she is never asked to pay in the settle list');
   assert.ok(!/Mohor pays/.test(app.text(app.$('#resultCards'))));
   assert.ok(/Mohor/.test(app.text(app.$('#whoPaid'))), 'Mohor has her own row under "Who paid?"');
-  // "Your UPI ID" cannot be typed once payments are entered — the box is gone and its ID is not used for anybody
+  // "Your UPI ID" cannot be typed once payments are entered, the box is gone and its ID is not used for anybody
   assert.equal(app.$('#upiSetup').hidden, true);
   assert.equal(app.$('#upiId').value, '');
   // Vidyut's own UPI ID, typed in his box, is used for nobody but Vidyut: the payments to Mohor still use Mohor's ID
@@ -429,7 +429,7 @@ test('fix 4 — screen: an own UPI ID is for that person only (real UI)', async 
   assert.deepEqual(app.errors, []);
 });
 
-test('fix 3 — screen: shortfall, excess and exact payment — \"All settled\" only when the bill is really paid', async () => {
+test('fix 3, screen: shortfall, excess and exact payment, \"All settled\" only when the bill is really paid', async () => {
   const app = await bootApp(new Map());
   loadSample(app, 'goa');                         // ₹1650, Neha / Arjun / Kabir / Meera
   goStep(app, 4);
@@ -437,13 +437,13 @@ test('fix 3 — screen: shortfall, excess and exact payment — \"All settled\" 
   assert.equal(paid().length, 4);
   typeValue(app, paid()[0], '1,000');             // "1,000" is 1000
   assert.deepEqual(Object.values(app.saved().paid), [1000]);
-  assert.match(whoNote(app), /add up to ₹1,000 but the bill is ₹1,650 — ₹650 short\. Settlement is blocked/);
+  assert.match(whoNote(app), /add up to ₹1,000 but the bill is ₹1,650, ₹650 short\. Settlement is blocked/);
   assert.equal(app.$('#resultSettle').hidden, true);
   assert.doesNotMatch(app.text(app.$('#panel-4')), /All settled/);
   assert.ok(cardText(app).length === 4 && cardText(app).every(t => /Payments are on hold/.test(t)), 'shares are still listed, with payments on hold');
   assert.deepEqual(linksShown(app).filter(h => /^upi:|pay\.html/.test(h)), []);
   typeValue(app, paid()[1], '700');
-  assert.match(whoNote(app), /add up to ₹1,700 but the bill is ₹1,650 — ₹50 extra/);
+  assert.match(whoNote(app), /add up to ₹1,700 but the bill is ₹1,650, ₹50 extra/);
   assert.equal(app.$('#resultSettle').hidden, true);
   assert.doesNotMatch(app.text(app.$('#panel-4')), /All settled/);
   typeValue(app, paid()[1], '650');
@@ -458,7 +458,7 @@ test('fix 3 — screen: shortfall, excess and exact payment — \"All settled\" 
   assert.deepEqual(app.errors, []);
 });
 
-test('fix 1 — RELOAD: what was paid, and every own UPI ID, is kept and still right after a refresh', async () => {
+test('fix 1, RELOAD: what was paid, and every own UPI ID, is kept and still right after a refresh', async () => {
   const store = new Map();
   let app = await bootApp(store);
   loadSample(app, 'chai');
@@ -494,7 +494,7 @@ test('fix 1 — RELOAD: what was paid, and every own UPI ID, is kept and still r
   assert.deepEqual(app.errors, []);
 });
 
-test('fix 3 — screen: a bill with one person has nobody to settle with, and no pay request (real UI)', async () => {
+test('fix 3, screen: a bill with one person has nobody to settle with, and no pay request (real UI)', async () => {
   const app = await bootApp(new Map());
   addItem(app, 'Thali', '120');
   app.$$('.ws-step').find(b => +b.dataset.step === 2).click();
@@ -504,9 +504,9 @@ test('fix 3 — screen: a bill with one person has nobody to settle with, and no
   assert.match(whoNote(app), /^Who paid\?/);
   assert.deepEqual(linksShown(app).filter(h => /^upi:|pay\.html/.test(h)), []);
   assert.doesNotMatch(summaryWhatsappText(app), /Pay:|Settle up/);
-  assert.match(app.text(app.$('#whoPaid')), /This bill has one person — there is nobody to settle up with\./);
+  assert.match(app.text(app.$('#whoPaid')), /This bill has one person, there is nobody to settle up with\./);
   assert.deepEqual(paidRows(app), []);
-  // the UPI ID at the top is not used either — it cannot be told whose it is
+  // the UPI ID at the top is not used either, it cannot be told whose it is
   typeValue(app, app.$('#upiId'), 'rahul@okhdfcbank');
   assert.deepEqual(linksShown(app).filter(h => /^upi:|pay\.html/.test(h)), []);
   assert.doesNotMatch(summaryWhatsappText(app), /Pay:|Settle up/);
@@ -514,21 +514,21 @@ test('fix 3 — screen: a bill with one person has nobody to settle with, and no
   assert.deepEqual(app.errors, []);
 });
 
-test('fix 4 — wording: what the screen says about UPI IDs', async () => {
+test('fix 4, wording: what the screen says about UPI IDs', async () => {
   const v = await import('../src/views.js');
   assert.equal(v.PAID_QUESTION, 'Who paid? Enter what each person paid under “Who paid?” below.');
   assert.equal(v.UPI_OWNER_UNKNOWN, 'Whose UPI ID this is is not clear, so it is not used.');
-  assert.equal(v.UPI_ID_NOT_USED, 'The UPI ID at the top is not used here — a pay link only uses the own UPI ID of the person who receives the money, entered under “Who paid?” below.');
-  assert.equal(v.UPI_MISSING, 'A pay link only ever uses the own UPI ID of the person who receives the money — add it under “Who paid?” below.');
-  assert.equal(v.upiMissingNote(['Vidyut']), 'No UPI ID for Vidyut yet — ask them for their UPI ID, then enter it under “Who paid?” below.');
-  assert.equal(v.upiMissingNote(['Vidyut', 'Mohor']), 'No UPI ID for Vidyut and Mohor yet — ask them for their UPI IDs, then enter them under “Who paid?” below.');
-  assert.equal(v.upiMissingNote(['Vidyut', 'Mohor', 'Atharva']), 'No UPI ID for Vidyut, Mohor and Atharva yet — ask them for their UPI IDs, then enter them under “Who paid?” below.');
+  assert.equal(v.UPI_ID_NOT_USED, 'The UPI ID at the top is not used here, a pay link only uses the own UPI ID of the person who receives the money, entered under “Who paid?” below.');
+  assert.equal(v.UPI_MISSING, 'A pay link only ever uses the own UPI ID of the person who receives the money. Add it under “Who paid?” below.');
+  assert.equal(v.upiMissingNote(['Vidyut']), 'No UPI ID for Vidyut yet. Ask them for their UPI ID, then enter it under “Who paid?” below.');
+  assert.equal(v.upiMissingNote(['Vidyut', 'Mohor']), 'No UPI ID for Vidyut and Mohor yet. Ask them for their UPI IDs, then enter them under “Who paid?” below.');
+  assert.equal(v.upiMissingNote(['Vidyut', 'Mohor', 'Atharva']), 'No UPI ID for Vidyut, Mohor and Atharva yet. Ask them for their UPI IDs, then enter them under “Who paid?” below.');
   assert.equal(v.upiMissingNote([]), v.UPI_MISSING);
   assert.equal(v.upiOnOwnCard('Ravi'), 'The UPI ID at the top is Ravi’s own UPI ID, so it is used on Ravi’s card only.');
   assert.equal(v.upiClashNote(['Vidyut', 'Mohor']), 'Vidyut and Mohor have entered the same UPI ID, so it is not used for pay links. Check the UPI IDs under “Who paid?”.');
 });
 
-test('fix 2 — a zero bill with nothing entered never says "All settled"', () => {
+test('fix 2, a zero bill with nothing entered never says "All settled"', () => {
   const shares = [{ person: P('a', 'A'), amount: 0, lines: [] }, { person: P('b', 'B'), amount: 0, lines: [] }];
   const m = resultModel({ split: { shares, total: 0 }, paid: {}, upi: '', title: 'Tea', origin: 'https://x.test' });
   assert.equal(m.phase, 'ask');
@@ -539,7 +539,7 @@ onOriginal('"All settled" was shown although the amounts paid did not add up to 
   const shares = [{ person: { id: 'a', name: 'Vidyut' }, amount: 100 }, { person: { id: 'b', name: 'Mohor' }, amount: 100 }];
   const balances = split.computeBalances(shares, { a: '60', b: '40' });   // ₹100 paid of a ₹200 bill
   const transfers = split.settle(balances);
-  assert.ok(transfers.length > 0, 'nothing to settle would be wrong here — ₹100 of the bill is not paid');
+  assert.ok(transfers.length > 0, 'nothing to settle would be wrong here, ₹100 of the bill is not paid');
 `);
 
 // =====================================================================
@@ -553,19 +553,19 @@ const dinner = (people = [RAHUL, PRIYA, AMAN], amounts = [273, 273, 273]) => ({
 const ORIGIN = 'https://hisaabsplit.test';
 const linksIn = (text) => text.match(/https?:\/\/\S+/g) || [];
 
-test('fix 3 — before anyone has paid: shares are listed and the summary asks who paid', () => {
+test('fix 3, before anyone has paid: shares are listed and the summary asks who paid', () => {
   const m = resultModel({ split: dinner(), paid: {}, upi: 'rahul@okhdfcbank', title: 'Hotel Annapurna', origin: ORIGIN });
   assert.equal(m.phase, 'ask');
   assert.equal(m.who.text, PAID_QUESTION);
   assert.match(m.who.text, /Who paid\?/);
   const t = summaryText(m);
-  assert.match(t, /^Hotel Annapurna — split summary\nVidyut: ₹273\nMohor: ₹273\nAtharva: ₹273\n/);
+  assert.match(t, /^Hotel Annapurna · split summary\nVidyut: ₹273\nMohor: ₹273\nAtharva: ₹273\n/);
   assert.match(t, /Who paid\?/);
   assert.doesNotMatch(t, /Settle up:/);
   assert.ok(!linksIn(t).some(l => l.includes('pay.html')), 'no pay link is sent to everybody before we know who paid');
 });
 
-test('fix 3 — after payments are entered: only settlement transfers are asked to pay, each with its own link', () => {
+test('fix 3, after payments are entered: only settlement transfers are asked to pay, each with its own link', () => {
   // dinner() has Vidyut's own UPI ID (rahul@okhdfcbank, entered under "Who paid?")
   const m = resultModel({ split: dinner(), paid: { a: '819' }, upi: '', title: 'Hotel Annapurna', origin: ORIGIN });
   assert.equal(m.phase, 'settle');
@@ -573,16 +573,16 @@ test('fix 3 — after payments are entered: only settlement transfers are asked 
   assert.deepEqual(m.transfers.map(t => [t.from.name, t.to.name, t.amount]), [['Mohor', 'Vidyut', 273], ['Atharva', 'Vidyut', 273]]);
   const t = summaryText(m);
   assert.match(t, /Settle up:\nMohor pays Vidyut ₹273\n {2}Pay: https:\/\/hisaabsplit\.test\/pay\.html\?[^\n]*\nAtharva pays Vidyut ₹273\n {2}Pay: https:\/\/hisaabsplit\.test\/pay\.html\?/);
-  // exactly one pay link per transfer — nobody else is asked to pay
+  // exactly one pay link per transfer, nobody else is asked to pay
   const links = linksIn(t).filter(l => l.includes('pay.html'));
   assert.equal(links.length, 2);
   assert.ok(links.every(l => l.includes('pa=rahul%40okhdfcbank') && l.includes('pn=Vidyut') && l.includes('am=273.00')));
-  // the only pay links are Mohor's and Atharva's, both made out to Vidyut with his own UPI ID — Vidyut himself is never asked to pay
+  // the only pay links are Mohor's and Atharva's, both made out to Vidyut with his own UPI ID, Vidyut himself is never asked to pay
   assert.ok(links.every(l => l.startsWith(ORIGIN + '/pay.html?pa=rahul%40okhdfcbank&pn=Vidyut&am=273.00')));
   assert.doesNotMatch(t, /Pay: [^\n]*am=819/);
   assert.ok(!t.includes('Pay to UPI ID'), 'no second "pay this UPI ID" line next to the settlement lines');
   assert.equal(t.match(/\bPay:/g).length, 2);
-  // the same bill without anybody's own UPI ID: the transfers are listed by name, and nobody gets a link —
+  // the same bill without anybody's own UPI ID: the transfers are listed by name, and nobody gets a link –
   // the UPI ID at the top is not known to be the receiver's, so it is not used
   const plain = dinner([P('a', 'Vidyut'), P('b', 'Mohor'), P('c', 'Atharva')]);
   const m2 = resultModel({ split: plain, paid: { a: '819' }, upi: 'someone@okhdfcbank', title: 'Hotel Annapurna', origin: ORIGIN });
@@ -594,7 +594,7 @@ test('fix 3 — after payments are entered: only settlement transfers are asked 
   assert.match(summaryText(m2), /Settle up:\nMohor pays Vidyut ₹273\nAtharva pays Vidyut ₹273/);
 });
 
-test('fix 3 — the WhatsApp text never asks a payer to pay', () => {
+test('fix 3, the WhatsApp text never asks a payer to pay', () => {
   // two payers, one person who paid nothing
   const m = resultModel({ split: dinner([RAHUL, PRIYA, AMAN], [200, 100, 100]), paid: { a: '200', b: '200' }, upi: '', title: 'Goa trip', origin: ORIGIN });
   assert.equal(m.phase, 'settle');
@@ -602,12 +602,12 @@ test('fix 3 — the WhatsApp text never asks a payer to pay', () => {
   assert.deepEqual(m.state.balances.map(b => [b.person.name, b.net]), [['Vidyut', 0], ['Mohor', 100], ['Atharva', -100]]);
   assert.deepEqual(m.transfers.map(t => [t.from.name, t.to.name, t.amount]), [['Atharva', 'Mohor', 100]]);
   const t = summaryText(m);
-  // nobody receives a pay request when no receiver's UPI ID is known — so there is no "Pay:" line at all
+  // nobody receives a pay request when no receiver's UPI ID is known, so there is no "Pay:" line at all
   assert.doesNotMatch(t, /Pay:/);
   assert.match(t, /Atharva pays Mohor ₹100/);
   assert.doesNotMatch(t, /Vidyut pays|Mohor pays/);
 
-  // with the receiver's own UPI ID known, that one transfer — and only that one — carries a pay link
+  // with the receiver's own UPI ID known, that one transfer, and only that one, carries a pay link
   const priya = P('b', 'Mohor', 'priya@okaxisbank');
   const m2 = resultModel({ split: dinner([RAHUL, priya, AMAN], [200, 100, 100]), paid: { a: '200', b: '200' }, upi: '', title: 'Goa trip', origin: ORIGIN });
   const t2 = summaryText(m2);
@@ -619,7 +619,7 @@ test('fix 3 — the WhatsApp text never asks a payer to pay', () => {
   assert.equal(linksIn(t2).filter(l => l.includes('okhdfc')).length, 0);
 });
 
-test('fix 3 — result model is blocked (not settlement) while the paid amounts do not add up', () => {
+test('fix 3, result model is blocked (not settlement) while the paid amounts do not add up', () => {
   const m = resultModel({ split: dinner(), paid: { a: '300' }, upi: 'rahul@okhdfcbank', title: 'Hotel Annapurna', origin: ORIGIN });
   assert.equal(m.phase, 'blocked');
   assert.deepEqual(m.transfers, []);
@@ -627,14 +627,14 @@ test('fix 3 — result model is blocked (not settlement) while the paid amounts 
   assert.match(summaryText(m), /₹519 short/);
 });
 
-test('fix 3 — screen: before / blocked / after are rendered, and the WhatsApp text follows (real UI)', async () => {
+test('fix 3, screen: before / blocked / after are rendered, and the WhatsApp text follows (real UI)', async () => {
   const app = await bootApp(new Map());
   loadSample(app, 'restaurant');                  // Hotel Annapurna ₹819, Vidyut / Mohor / Atharva
   goStep(app, 4);
   const cardText = () => app.$$('#resultCards .result-card').slice(0, -1).map(c => app.text(c).replace(/\s+/g, ' ').trim());
   const settleRows = () => app.$$('#settleList .settle-row').map(r => app.text(r).replace(/\s+/g, ' ').trim());
 
-  // before: a share card for each person (no pay links yet), and a question — nobody has said who paid
+  // before: a share card for each person (no pay links yet), and a question, nobody has said who paid
   assert.equal(cardText().length, 3);
   assert.match(app.text(app.$('#whoNote')), /Who paid\?/);
   assert.match(cardText()[0], /₹273 their share/);
@@ -668,11 +668,11 @@ test('fix 3 — screen: before / blocked / after are rendered, and the WhatsApp 
   assert.equal((t.match(/pay\.html/g) || []).length, 2);
 });
 
-test('fix 3 — screen: "Share on WhatsApp" for one person never asks the payer to pay', async () => {
+test('fix 3, screen: "Share on WhatsApp" for one person never asks the payer to pay', async () => {
   const app = await bootApp(new Map());
   loadSample(app, 'chai');
   goStep(app, 4);
-  app.$$('#whoPaid .paid-full')[0].click();      // Ravi paid — now each person can have an own UPI ID
+  app.$$('#whoPaid .paid-full')[0].click();      // Ravi paid, now each person can have an own UPI ID
   app.$$('#whoPaid .paid-upi')[0].value = 'ravi@okhhdfc'; app.fire(app.$$('#whoPaid .paid-upi')[0], 'change');   // Ravi's own UPI ID
   const remind = app.$$('#settleList a').find(a => /wa\.me/.test(a.href));
   const text = decodeURIComponent(remind.href.split('text=')[1]);
@@ -681,7 +681,7 @@ test('fix 3 — screen: "Share on WhatsApp" for one person never asks the payer 
   assert.equal(app.$$('#settleList .settle-row').length, 1);
 });
 
-test('fix 3 — whatsappText: with settle lines the shares carry no pay links and no separate UPI line', async () => {
+test('fix 3, whatsappText: with settle lines the shares carry no pay links and no separate UPI line', async () => {
   const { whatsappText } = await import('../src/upi.js');
   const shares = [{ person: { id: 'a', name: 'Vidyut' }, amount: 100 }, { person: { id: 'b', name: 'Mohor' }, amount: 100 }];
   const base = { title: 'Dinner', shares, payerVpa: 'r@okhdfcbank', inrFmt: (n) => '₹' + n, payLinks: { a: 'https://x/pay.html?pa=r&am=100', b: 'https://x/pay.html?pa=r&am=100' } };
@@ -702,7 +702,7 @@ onOriginal('the WhatsApp summary asked everybody, payers included, to pay one UP
   assert.ok((t.match(/Pay:/g) || []).length === 1, 'only the settlement transfer should carry a pay line');
 `);
 
-test('fix 4 — the payee is the person who receives the money, never the bill title', () => {
+test('fix 4, the payee is the person who receives the money, never the bill title', () => {
   const query = (upiUrl) => new URL(upiUrl.replace('upi://pay?', 'https://u/?')).searchParams;
   // the receiver's own UPI ID is known (entered under "Who paid?"); the ID at the top is Vidyut's own too
   const m = resultModel({ split: dinner(), paid: { a: '819' }, upi: 'rahul@okhdfcbank', title: 'Hotel Annapurna', origin: ORIGIN });
@@ -728,7 +728,7 @@ test('fix 4 — the payee is the person who receives the money, never the bill t
   assert.equal(m2b.transfers[0].needsReceiverUpi, true);
   assert.equal(m2b.upiNotUsed, true);
   assert.doesNotMatch(summaryText(m2b), /pay\.html/);
-  // one person (Atharva) paid the whole bill, so he is the only one owed money: his name is the payee of both payments —
+  // one person (Atharva) paid the whole bill, so he is the only one owed money: his name is the payee of both payments –
   // with his own UPI ID
   const three = [P('a', 'Vidyut'), P('b', 'Mohor'), P('c', 'Atharva', 'aman@okaxisbank')].map(p => ({ person: p, amount: 100, lines: [] }));
   const m4 = resultModel({ split: { shares: three, total: 300 }, paid: { c: '300' }, upi: 'someone@okhdfcbank', title: 'Gupta Chai Stall', origin: ORIGIN });
@@ -741,7 +741,7 @@ test('fix 4 — the payee is the person who receives the money, never the bill t
   m4b.transfers.forEach(t => { assert.equal(t.upiLink, null); assert.equal(t.payUrl, null); assert.equal(t.needsReceiverUpi, true); });
   assert.doesNotMatch(summaryText(m4b), /pay\.html|pn=/);
   assert.equal(m4b.upiNotUsed, true);
-  // three people paid and two of them are owed money (Mohor and Meera): each payment is made out to whoever receives it —
+  // three people paid and two of them are owed money (Mohor and Meera): each payment is made out to whoever receives it –
   // never with the UPI ID at the top, which is not known to be theirs
   const four = [P('a', 'Vidyut'), P('b', 'Mohor'), P('c', 'Atharva'), P('d', 'Meera')].map(p => ({ person: p, amount: 100, lines: [] }));
   const m7 = resultModel({ split: { shares: four, total: 400 }, paid: { b: '200', d: '200' }, upi: 'someone@okhdfcbank', title: 'Gupta Chai Stall', origin: ORIGIN });
@@ -768,7 +768,7 @@ test('fix 4 — the payee is the person who receives the money, never the bill t
   assert.equal(m6b.transfers[0].needsReceiverUpi, true);
   assert.ok(!summaryText(m6b).includes('ravi%40okhdfcbank') && !summaryText(m6b).includes('ravi@okhdfcbank'));
 
-  // a single-person bill with nothing entered: that person is the only one who owes, so he is the receiver —
+  // a single-person bill with nothing entered: that person is the only one who owes, so he is the receiver –
   // but the UPI ID at the top is only put on his card when it is the same ID as his own UPI ID
   const m3 = resultModel({ split: dinner([P('a', 'Vidyut', 'rahul@okhdfcbank')], [120]), paid: {}, upi: 'rahul@okhdfcbank', title: 'Hotel Annapurna', origin: ORIGIN });
   assert.equal(m3.cards[0].payee, 'Vidyut');
@@ -798,7 +798,7 @@ test('fix 4 — the payee is the person who receives the money, never the bill t
   assert.equal(m9.payeeUnknown, true);
 });
 
-test('fix 4 — nobody knows whose UPI ID it is: no payee name is guessed from the bill title', () => {
+test('fix 4, nobody knows whose UPI ID it is: no payee name is guessed from the bill title', () => {
   const shares = [P('a', 'Vidyut'), P('b', 'Mohor')].map(p => ({ person: p, amount: 112.5, lines: [] }));
   const plain = { split: { shares, total: 225 }, title: 'Gupta Chai Stall', origin: ORIGIN };
   const m = resultModel({ ...plain, paid: {}, upi: 'someone@okhdfcbank' });
@@ -807,7 +807,7 @@ test('fix 4 — nobody knows whose UPI ID it is: no payee name is guessed from t
   assert.ok(!m.cards.some(c => [c.upiLink, c.payUrl, c.payee, ...c.lines.map(l => l.label)].some(v => String(v || '').includes('Gupta'))), 'the bill title is not used as a payee');
   assert.doesNotMatch(summaryText(m), /Gupta Chai Stall&|pn=Gupta/, 'nor in anything that is shared');
   assert.equal(m.payeeUnknown, true);
-  // once people have paid: the receiver's name is the payee, never the bill title — and with no UPI ID of his
+  // once people have paid: the receiver's name is the payee, never the bill title, and with no UPI ID of his
   // own, the ID at the top (which is not known to be his) is not put on the payment: there is no link at all
   const m1 = resultModel({ ...plain, paid: { a: '225' }, upi: 'someone@okhdfcbank' });
   assert.equal(m1.phase, 'settle');
@@ -820,7 +820,7 @@ test('fix 4 — nobody knows whose UPI ID it is: no payee name is guessed from t
   assert.doesNotMatch(String(m1.transfers[0].payUrl || ''), /pn=Gupta|pa=someone/);
   assert.doesNotMatch(summaryText(m1), /pn=Gupta|pay\.html/, 'the title is never the payee, and no link is made with the unknown ID');
   assert.match(summaryText(m1), /Mohor pays Vidyut ₹112\.50/);
-  // with his OWN UPI ID the same payment has a link, made out to Vidyut — the name, never the title
+  // with his OWN UPI ID the same payment has a link, made out to Vidyut, the name, never the title
   const rahulOwn = [P('a', 'Vidyut', 'rahul@okhdfcbank'), P('b', 'Mohor')].map(p => ({ person: p, amount: 112.5, lines: [] }));
   const m1b = resultModel({ split: { shares: rahulOwn, total: 225 }, paid: { a: '225' }, upi: 'someone@okhdfcbank', title: 'Gupta Chai Stall', origin: ORIGIN });
   assert.ok(String(m1b.transfers[0].payUrl).includes('pn=Vidyut') && String(m1b.transfers[0].payUrl).includes('pa=rahul%40okhdfcbank'));
@@ -836,7 +836,7 @@ test('fix 4 — nobody knows whose UPI ID it is: no payee name is guessed from t
   assert.ok(m3.cards.every(c => !c.upiLink && !c.payUrl && c.payee === null && c.upiUnmatched));
   assert.match(m3.who.text, /Who paid\?/);
   assert.doesNotMatch(summaryText(m3), /pay\.html|pn=Gupta/);
-  // once payments are in, every transfer is made out to its receiver by name — never to the bill title;
+  // once payments are in, every transfer is made out to its receiver by name, never to the bill title;
   // without the receiver's own UPI ID that is a name only, with no link
   const m4 = resultModel({ split: { shares: three, total: 300 }, paid: { c: '300' }, upi: 'someone@okhdfcbank', title: 'Gupta Chai Stall', origin: ORIGIN });
   assert.deepEqual(m4.transfers.map(t => [t.from.name, t.to.name, t.payee]), [['Vidyut', 'Atharva', 'Atharva'], ['Mohor', 'Atharva', 'Atharva']]);
@@ -856,7 +856,7 @@ test('fix 4 — nobody knows whose UPI ID it is: no payee name is guessed from t
   m5.transfers.forEach(t => assert.ok(t.upiLink.includes('pa=aman%40okaxisbank') && t.upiLink.includes('pn=Atharva') && !t.upiLink.includes('pn=Gupta')));
   assert.equal(linksIn(summaryText(m5)).filter(l => l.includes('pay.html')).length, 2);
   // the person whose own UPI ID is entered is not asked to pay: his card carries a link made out to him,
-  // with his own ID — and the other card carries none
+  // with his own ID, and the other card carries none
   const ravi = P('a', 'Ravi', 'ravi@okhdfcbank');
   const two = [ravi, P('b', 'Sunita')].map(p => ({ person: p, amount: 50, lines: [] }));
   const m2 = resultModel({ split: { shares: two, total: 100 }, paid: {}, upi: '', title: 'Gupta Chai Stall', origin: ORIGIN });
@@ -876,7 +876,7 @@ test('fix 4 — nobody knows whose UPI ID it is: no payee name is guessed from t
   }
 });
 
-test('fix 4 — a receiver with no UPI ID gets a prompt to add it, and no link', () => {
+test('fix 4, a receiver with no UPI ID gets a prompt to add it, and no link', () => {
   const shares = [P('a', 'Vidyut'), P('b', 'Mohor')].map(p => ({ person: p, amount: 50, lines: [] }));
   const m = resultModel({ split: { shares, total: 100 }, paid: { a: '100' }, upi: '', title: 'Dinner', origin: ORIGIN });
   assert.equal(m.transfers[0].upiLink, null);
@@ -884,8 +884,8 @@ test('fix 4 — a receiver with no UPI ID gets a prompt to add it, and no link',
   assert.equal(m.transfers[0].payee, 'Vidyut');
   assert.doesNotMatch(summaryText(m), /pay\.html/);
   assert.match(transferMessage(m.transfers[0], 'Dinner'), /^Mohor, please pay ₹50 to Vidyut for Dinner\./);
-  assert.match(shareMessage({ person: PRIYA, amount: 273, payUrl: null }, 'Dinner'), /^Mohor, your share for Dinner is ₹273\.\n— BillBarabar$/);
-  assert.match(shareMessage({ person: PRIYA, amount: 273, payUrl: 'https://x.test/pay.html?pa=r&pn=Vidyut&am=273.00', payee: 'Vidyut' }, 'Dinner'), /^Mohor, your share for Dinner is ₹273\.\nPay here \(to Vidyut\): https:\/\/x\.test\/pay\.html\?pa=r&pn=Vidyut&am=273\.00\n— BillBarabar$/);
+  assert.match(shareMessage({ person: PRIYA, amount: 273, payUrl: null }, 'Dinner'), /^Mohor, your share for Dinner is ₹273\.\nBillBarabar$/);
+  assert.match(shareMessage({ person: PRIYA, amount: 273, payUrl: 'https://x.test/pay.html?pa=r&pn=Vidyut&am=273.00', payee: 'Vidyut' }, 'Dinner'), /^Mohor, your share for Dinner is ₹273\.\nPay here \(to Vidyut\): https:\/\/x\.test\/pay\.html\?pa=r&pn=Vidyut&am=273\.00\nBillBarabar$/);
 });
 
 onOriginal('UPI payee was the bill title, not the receiver\'s name', `
@@ -900,7 +900,7 @@ const PP = [{ id: 'a', name: 'Ram' }, { id: 'b', name: 'Raman' }];
 const II = [{ id: 'i1', name: 'Ram Ladoo' }, { id: 'i2', name: 'Paneer Tikka' }];
 const cmd = (text, people = PP, items = II) => parseSplitCommand(text, people, items);
 
-test('fix 5 — "Ram" does not match "Raman" and the other way round', () => {
+test('fix 5, "Ram" does not match "Raman" and the other way round', () => {
   assert.deepEqual(cmd('ram 400'), { type: 'fixed', personIds: ['a'], amount: 400 });
   assert.deepEqual(cmd('raman 400'), { type: 'fixed', personIds: ['b'], amount: 400 });
   assert.deepEqual(cmd('Ram ko 400'), { type: 'fixed', personIds: ['a'], amount: 400 });
@@ -911,13 +911,13 @@ test('fix 5 — "Ram" does not match "Raman" and the other way round', () => {
   assert.deepEqual(cmd('ram, 250.'), { type: 'fixed', personIds: ['a'], amount: 250 }, 'punctuation around the word is fine');
 });
 
-test('fix 5 — item words are matched whole, too', () => {
+test('fix 5, item words are matched whole, too', () => {
   assert.deepEqual(cmd('paneer tikka Ram'), { type: 'assign', itemIds: ['i2'], personIds: ['a'] });
   assert.deepEqual(cmd('paneer tikka Raman aur Ram'), { type: 'assign', itemIds: ['i2'], personIds: ['a', 'b'] });
   // "paneer" alone is only part of "Paneer Tikka"; "ram" must not pull in "Ram Ladoo"
   assert.equal(cmd('paneer Ram').type, 'unknown');
   assert.equal(cmd('raman').type, 'unknown');
-  // Ram himself is named, so the word "ram" is his — "Ram Ladoo" is not dragged into it
+  // Ram himself is named, so the word "ram" is his, "Ram Ladoo" is not dragged into it
   // "ram ladoo raman" is the item Ram Ladoo given to Raman: the word "ram" is part of the
   // item's name and does not mean the person Ram
   assert.deepEqual(cmd('ram ladoo raman'), { type: 'assign', itemIds: ['i1'], personIds: ['b'] });
@@ -931,20 +931,20 @@ test('fix 5 — item words are matched whole, too', () => {
   assert.equal(cmd('ramand 400').type, 'unknown');
 });
 
-test('fix 5 — multi-word names need every word', () => {
+test('fix 5, multi-word names need every word', () => {
   const people = [{ id: 'a', name: 'Ram Kumar' }, { id: 'b', name: 'Mohor' }];
   const items = [{ id: 'i1', name: 'Masala Chai' }];
   assert.deepEqual(cmd('ram kumar 300', people, items), { type: 'fixed', personIds: ['a'], amount: 300 });
   assert.equal(cmd('ram 300', people, items).type, 'unknown');
   assert.deepEqual(cmd('masala chai Mohor', people, items), { type: 'assign', itemIds: ['i1'], personIds: ['b'] });
   assert.equal(cmd('masala Mohor', people, items).type, 'unknown');
-  // an item whose whole name is spoken is assigned — also when a person is named after it
+  // an item whose whole name is spoken is assigned, also when a person is named after it
   assert.deepEqual(cmd('masala chai Mohor', people, items), { type: 'assign', itemIds: ['i1'], personIds: ['b'] });
   assert.deepEqual(cmd('ram ladoo Raman', [{ id: 'a', name: 'Raman' }], II), { type: 'assign', itemIds: ['i1'], personIds: ['a'] });
   assert.deepEqual(cmd('ram ladoo sab', [{ id: 'a', name: 'Raman' }], II), { type: 'assign', itemIds: ['i1'], personIds: ['a'] });
 });
 
-test('fix 5 — equal-split and "sab" commands still work', () => {
+test('fix 5, equal-split and "sab" commands still work', () => {
   assert.equal(cmd('sab barabar').type, 'equal');
   assert.equal(cmd('sab me barabar karo').type, 'equal');
   assert.equal(cmd('split equally').type, 'equal');
@@ -955,7 +955,7 @@ test('fix 5 — equal-split and "sab" commands still work', () => {
   assert.equal(cmd('').type, 'unknown');
 });
 
-test('fix 5 — screen: "raman 400" fixes Raman, not Ram (real UI)', async () => {
+test('fix 5, screen: "raman 400" fixes Raman, not Ram (real UI)', async () => {
   const app = await bootApp(new Map());
   loadSample(app, 'chai');                          // Ravi, Sunita; chai / bun maska / maggi
   app.$('#personName').value = 'Ram, Raman'; app.submit('#personForm');
@@ -982,7 +982,7 @@ onOriginal('parseSplitCommand matched partial names and item words', `
 // =====================================================================
 // 6. negative / invalid amounts rejected; "1,000" is 1000 everywhere; negatives only for discounts
 // =====================================================================
-test('fix 6 — parseAmount: "1,000" is 1000 in every common spelling; junk is null', () => {
+test('fix 6, parseAmount: "1,000" is 1000 in every common spelling; junk is null', () => {
   assert.equal(parseAmount('1,000'), 1000);
   assert.equal(parseAmount('₹ 1,240.50'), 1240.5);
   assert.equal(parseAmount('1,00'), 100);
@@ -998,7 +998,7 @@ test('fix 6 — parseAmount: "1,000" is 1000 in every common spelling; junk is n
   assert.equal(parseNonNegative('1,000'), 1000);
 });
 
-test('fix 6 — spoken and typed text: "1,000" is 1000, a negative price is rejected', () => {
+test('fix 6, spoken and typed text: "1,000" is 1000, a negative price is rejected', () => {
   assert.deepEqual(parseSpokenItems('paneer 1,000'), [{ name: 'Paneer', qty: 1, price: 1000, conf: 'ok' }]);
   assert.deepEqual(parseSpokenItems('thali 1,240.50').map(i => i.price), [1240.5]);
   assert.deepEqual(parseSpokenItems('2 chai 1,000'), [{ name: 'Chai', qty: 2, price: 500, conf: 'ok' }]);
@@ -1011,7 +1011,7 @@ test('fix 6 — spoken and typed text: "1,000" is 1000, a negative price is reje
   assert.equal(parseSpokenItems('bun maska 1,000, chai 40').map(i => i.price).join(','), '1000,40');
 });
 
-test('fix 6 — bill text: "1,000" is 1000, negative prices and totals are not accepted, discounts may be negative', () => {
+test('fix 6, bill text: "1,000" is 1000, negative prices and totals are not accepted, discounts may be negative', () => {
   assert.deepEqual(parseBillLine('Thali 1,000'), { name: 'Thali', qty: 1, price: 1000, conf: 'ok' });
   assert.deepEqual(parseBillLine('2 Paneer Tikka 1,000'), { name: 'Paneer Tikka', qty: 2, price: 500, conf: 'ok' });
   assert.deepEqual(parseBillLine('Thali -5'), { name: 'Thali', qty: 1, price: null, conf: 'low' });
@@ -1033,7 +1033,7 @@ test('fix 6 — bill text: "1,000" is 1000, negative prices and totals are not a
   assert.deepEqual(e.items.map(i => [i.name, i.price]), [['Thali', null], ['Naan', 40]]);
 });
 
-test('fix 6 — fixed amounts: "1,000" is 1000; negative or invalid is an error, never a negative share', () => {
+test('fix 6, fixed amounts: "1,000" is 1000; negative or invalid is an error, never a negative share', () => {
   const people = [P('a', 'Vidyut'), P('b', 'Mohor')];
   const items = [{ id: 'i1', name: 'Thali', qty: 1, price: 2000 }];
   const sum = (r) => r.shares.reduce((s, x) => s + Math.round(x.amount * 100), 0);
@@ -1051,7 +1051,7 @@ test('fix 6 — fixed amounts: "1,000" is 1000; negative or invalid is an error,
   assert.deepEqual(zero.shares.map(s => s.amount), [0, 2000]);
 });
 
-test('fix 6 — amounts paid: "1,000" is 1000; negative or invalid counts as not paid', () => {
+test('fix 6, amounts paid: "1,000" is 1000; negative or invalid counts as not paid', () => {
   const shares = [{ person: P('a', 'Vidyut'), amount: 500, lines: [] }];
   assert.deepEqual(computeBalances(shares, { a: '1,000' }).map(b => b.paid), [1000]);
   assert.deepEqual(computeBalances(shares, { a: -100 }).map(b => b.paid), [0]);
@@ -1066,7 +1066,7 @@ test('fix 6 — amounts paid: "1,000" is 1000; negative or invalid counts as not
   assert.equal(parseDiscountAmount('abc'), null);
 });
 
-test('fix 6 — screen: prices, bill total, charges, fixed amounts and paid amounts (real UI)', async () => {
+test('fix 6, screen: prices, bill total, charges, fixed amounts and paid amounts (real UI)', async () => {
   const app = await bootApp(new Map());
   loadSample(app, 'chai');
   const items = () => app.saved().items;
@@ -1104,7 +1104,7 @@ test('fix 6 — screen: prices, bill total, charges, fixed amounts and paid amou
   typeValue(app, app.$('#billTotalInput'), '');
   assert.equal(app.saved().billTotal, null);
 
-  // charges: never negative — except a discount
+  // charges: never negative, except a discount
   let ch = newCharge();
   typeValue(app, ch.amount, '-30');
   assert.match(app.toast(), /charge can't be negative/);
@@ -1151,7 +1151,7 @@ test('fix 6 — screen: prices, bill total, charges, fixed amounts and paid amou
   assert.deepEqual(Object.values(app.saved().paid), [1000]);
 });
 
-test('fix 6 — screen: typed or pasted "chai -20" adds chai without a price; "1,000" is 1000', async () => {
+test('fix 6, screen: typed or pasted "chai -20" adds chai without a price; "1,000" is 1000', async () => {
   const app = await bootApp(new Map());
   app.$('#btnType').click();
   app.$('#billText').value = 'thali 1,000\nchai -20';
@@ -1172,7 +1172,7 @@ onOriginal('negative fixed amounts were accepted, and "1,000" in a paid amount w
 // =====================================================================
 // 7. the project itself
 // =====================================================================
-test('fix 7 — npm test uses node --test tests/*.test.js and the build runs on this Node version', () => {
+test('fix 7, npm test uses node --test tests/*.test.js and the build runs on this Node version', () => {
   const pkg = JSON.parse(spawnSync(process.execPath, ['-e', 'console.log(JSON.stringify(require(process.cwd()+"/package.json").scripts))'], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8' }).stdout);
   assert.equal(pkg.test, 'node --test tests/*.test.js');
   assert.ok(parseInt(process.versions.node) >= 22 || parseInt(process.versions.node) >= 18);

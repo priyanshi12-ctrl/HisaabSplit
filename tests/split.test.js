@@ -46,7 +46,7 @@ test('item-wise assignment with shared items and tax adds up exactly', () => {
   assert.equal(sum(r.shares), 55900);
 });
 
-test('printed bill total wins — shares reconciled to it exactly', () => {
+test('printed bill total wins, shares reconciled to it exactly', () => {
   // items add to 520 but the printed bill says 537.50
   const r = computeSplit({ items, people, mode: 'items', billTotal: 537.5 });
   assert.equal(r.total, 537.5);
@@ -54,13 +54,13 @@ test('printed bill total wins — shares reconciled to it exactly', () => {
   assert.ok(r.shares.some(s => s.lines.some(l => /match the printed bill total/.test(l.label))));
 });
 
-test('printed bill total lower than items — discount adjustment, still exact', () => {
+test('printed bill total lower than items, discount adjustment, still exact', () => {
   const r = computeSplit({ items, people, mode: 'equal', billTotal: 500 });
   assert.equal(r.total, 500);
   assert.equal(sum(r.shares), 50000);
 });
 
-test('fixed split — rest shared exactly', () => {
+test('fixed split, rest shared exactly', () => {
   const r = computeSplit({ items, people, mode: 'fixed', fixed: { a: 400 } });
   const by = Object.fromEntries(r.shares.map(s => [s.person.id, s.amount]));
   assert.equal(by.a, 400);
@@ -73,7 +73,7 @@ test('fixed amounts overflowing the total error out', () => {
   assert.ok(r.error);
 });
 
-test('everyone fixed but amounts mismatch the total — error, never a wrong split', () => {
+test('everyone fixed but amounts mismatch the total, error, never a wrong split', () => {
   const r = computeSplit({ items, people, mode: 'fixed', fixed: { a: 100, b: 100, c: 100 } });
   assert.ok(r.error);
   const ok = computeSplit({ items, people, mode: 'fixed', fixed: { a: 100, b: 200, c: 220 } });

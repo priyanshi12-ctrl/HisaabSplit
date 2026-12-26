@@ -4,9 +4,9 @@
 // phone's data plan is not spent sending a 6 MB photo. It is then posted to /api/scan, which is a
 // Vercel function holding the vision-model key; the browser never sees that key.
 //
-// AI scanning is only ever an attempt. Every way it can fail — the switch is off, the site is
+// AI scanning is only ever an attempt. Every way it can fail, the switch is off, the site is
 // hosted without the function, the network is down, the request is slow, the answer is not a
-// bill — comes back as { ok:false, reason }, and the caller then reads the photo on the device
+// bill, comes back as { ok:false, reason }, and the caller then reads the photo on the device
 // with Tesseract. Nothing here throws for an expected failure.
 
 import { SCAN_LIMITS } from './scanparse.js';
@@ -22,20 +22,20 @@ let inFlight = false;
 let lastAt = 0;
 let count = 0;
 
-/** resetScanGate() — for tests: forget the in-flight flag, the cooldown and the count. */
+/** resetScanGate(), for tests: forget the in-flight flag, the cooldown and the count. */
 export function resetScanGate() { inFlight = false; lastAt = 0; count = 0; }
 
-/** aiScanOn(storage) — true unless the person turned AI scanning off. On by default. */
+/** aiScanOn(storage), true unless the person turned AI scanning off. On by default. */
 export function aiScanOn(storage) {
   try { return storage.getItem(SCAN_KEY) !== 'off'; } catch { return true; }
 }
 
-/** setAiScan(storage, on) — remember the choice (never throws when storage is blocked). */
+/** setAiScan(storage, on), remember the choice (never throws when storage is blocked). */
 export function setAiScan(storage, on) {
   try { storage.setItem(SCAN_KEY, on ? 'on' : 'off'); return true; } catch { return false; }
 }
 
-/** bytesOf(dataUrl) — the size of the image a data URL carries. */
+/** bytesOf(dataUrl), the size of the image a data URL carries. */
 export function bytesOf(dataUrl) {
   const s = String(dataUrl || '');
   const comma = s.indexOf(',');
@@ -45,7 +45,7 @@ export function bytesOf(dataUrl) {
 }
 
 /**
- * toDataUrl(blob) — a blob as a base64 data URL.
+ * toDataUrl(blob), a blob as a base64 data URL.
  * Read through blob.arrayBuffer() where that exists (every current browser, and Node), with
  * FileReader kept as the older-Safari path. Returns '' when the blob cannot be read at all.
  */
@@ -72,8 +72,8 @@ export async function toDataUrl(blob) {
 }
 
 /**
- * compressPhoto(blob, { maxEdge, quality }) — the photo as a small JPEG.
- * Returns { blob, mediaType }. In a browser without canvas (or with a blob it cannot decode —
+ * compressPhoto(blob, { maxEdge, quality }), the photo as a small JPEG.
+ * Returns { blob, mediaType }. In a browser without canvas (or with a blob it cannot decode –
  * HEIC, a PDF) the original blob is handed back untouched and the server does the size check.
  */
 export async function compressPhoto(blob, { maxEdge = SCAN_LIMITS.scanEdge, quality = 0.82 } = {}) {
@@ -106,11 +106,11 @@ export async function compressPhoto(blob, { maxEdge = SCAN_LIMITS.scanEdge, qual
 }
 
 /**
- * scanWithAI(blob, opts) — ask /api/scan about a photo.
+ * scanWithAI(blob, opts), ask /api/scan about a photo.
  * opts: { fetchImpl, endpoint, timeoutMs, now, storage, force }
  * Returns { ok:true, source:'ai', review, raw } or { ok:false, reason, error }.
  * reason: 'disabled' (switch off), 'cooldown', 'busy', 'too-big', 'unreadable' (no data URL),
- * 'http' (server said no — 404 means this host has no scanning function), 'rate' (429),
+ * 'http' (server said no, 404 means this host has no scanning function), 'rate' (429),
  * 'timeout', 'network', 'no-items', 'bad-answer'.
  */
 export async function scanWithAI(blob, opts = {}) {
@@ -129,8 +129,8 @@ export async function scanWithAI(blob, opts = {}) {
   // The cooldown and the per-page count are a guard against a page that scans in a loop. A person
   // pressing "Try AI again" is not a loop: they saw the failure and asked for this one scan.
   if (!force) {
-    if (count >= SCAN_SESSION_MAX) return { ok: false, reason: 'cooldown', error: 'Too many scans in one go — reload the page.' };
-    if (lastAt && now - lastAt < SCAN_COOLDOWN_MS) return { ok: false, reason: 'cooldown', error: 'Just a moment — try again in a second.' };
+    if (count >= SCAN_SESSION_MAX) return { ok: false, reason: 'cooldown', error: 'Too many scans in one go, reload the page.' };
+    if (lastAt && now - lastAt < SCAN_COOLDOWN_MS) return { ok: false, reason: 'cooldown', error: 'Just a moment, try again in a second.' };
   }
 
   const started = now;
@@ -142,7 +142,7 @@ export async function scanWithAI(blob, opts = {}) {
     const dataUrl = await toDataUrl(shrunk.blob);
     if (!dataUrl || !dataUrl.startsWith('data:')) return { ok: false, reason: 'unreadable', error: 'That photo could not be prepared for scanning.' };
     const bytes = bytesOf(dataUrl);
-    if (bytes > SCAN_LIMITS.maxImageBytes) return { ok: false, reason: 'too-big', error: `The photo is ${(bytes / (1024 * 1024)).toFixed(1)} MB after shrinking — too big to scan.` };
+    if (bytes > SCAN_LIMITS.maxImageBytes) return { ok: false, reason: 'too-big', error: `The photo is ${(bytes / (1024 * 1024)).toFixed(1)} MB after shrinking, too big to scan.` };
 
     count += 1;
     lastAt = started;

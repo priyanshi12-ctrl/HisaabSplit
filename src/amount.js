@@ -1,4 +1,4 @@
-// Reading money typed or spoken by a person — one rule used everywhere in the app:
+// Reading money typed or spoken by a person, one rule used everywhere in the app:
 // "1,000" is one thousand, "1,00" is one hundred, "₹ 1,240.50" is 1240.5.
 // Anything that is not a number returns null; a minus sign is kept in the number
 // so each caller decides whether negatives are allowed (only discounts allow them).
@@ -15,7 +15,7 @@ export function parseAmount(v) {
   return isFinite(n) ? n : null;
 }
 
-// Accepts "1,000", "1,00", "10,00,000" — commas are grouping marks only, never the
+// Accepts "1,000", "1,00", "10,00,000", commas are grouping marks only, never the
 // decimal point. "1,2" is 12 (a bill OCR'd as "1,2 40" is read as 12).
 export const parseMoney = (v) => parseAmount(v);
 

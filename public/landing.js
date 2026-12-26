@@ -1,4 +1,4 @@
-// BillBarabar — landing page behaviour. One job: move the phone in "From paper to paid" along
+// BillBarabar, landing page behaviour. One job: move the phone in "From paper to paid" along
 // with the step you are reading. It picks the *last* step whose top has crossed the middle of the
 // viewport, which also behaves correctly at the very top and bottom of the section.
 (function () {
@@ -22,7 +22,9 @@
       el.classList.toggle('on', Number(el.getAttribute('data-from')) <= n);
     });
     steps.forEach(function (el) {
-      el.classList.toggle('active', Number(el.getAttribute('data-from')) === n);
+      var from = Number(el.getAttribute('data-from'));
+      el.classList.toggle('active', from === n);
+      el.classList.toggle('done', from < n);
     });
   }
 
@@ -54,9 +56,61 @@
 })();
 
 // ---------------------------------------------------------------------------------------------
+// Slowly, on the way in: everything marked data-rv in the page waits for its turn and then
+// fades up over a second. The hidden state is set by the flag `rv` on <html> (page head, before
+// the first paint, so nothing flashes). Later siblings in the same group wait a little longer,
+// which is the whole stagger. The nav grows a hairline shadow once the page has moved.
+// ---------------------------------------------------------------------------------------------
+(function () {
+  'use strict';
+
+  var root = document.documentElement;
+  var nav = document.querySelector('.nav');
+
+  function paintNav() {
+    if (!nav) return;
+    nav.classList.toggle('is-scrolled', window.scrollY > 8);
+  }
+  paintNav();
+  window.addEventListener('scroll', paintNav, { passive: true });
+
+  var items = [].slice.call(document.querySelectorAll('[data-rv]'));
+  if (!items.length) { root.classList.remove('rv'); return; }
+
+  // the stagger: the nth sibling in a group starts n * 70 ms after the first
+  var counts = new Map();
+  items.forEach(function (el) {
+    var parent = el.parentNode;
+    var n = counts.get(parent) || 0;
+    counts.set(parent, n + 1);
+    el.style.transitionDelay = Math.min(n, 8) * 70 + 'ms';
+  });
+
+  function reveal(el) {
+    el.classList.add('rv-in');
+  }
+  function revealAll() {
+    items.forEach(reveal);
+    root.classList.remove('rv');
+  }
+
+  if (!('IntersectionObserver' in window)) { revealAll(); return; }
+
+  var io = new window.IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      reveal(entry.target);
+      io.unobserve(entry.target);
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.01 });
+
+  items.forEach(function (el) { io.observe(el); });
+})();
+
+// ---------------------------------------------------------------------------------------------
 // The hero receipt: a bill being read, then split.
 // The parts are hidden before the first paint by the flag `rc-anim` (set in the page head, so
-// nothing flashes). Here they arrive in order — the card, the shop, each line with its amount
+// nothing flashes). Here they arrive in order, the card, the shop, each line with its amount
 // counting up, the total, then the three shares and the tick. When it is done the flag comes off
 // and the card is ordinary CSS again, which also re-enables the hover lift.
 // ---------------------------------------------------------------------------------------------
@@ -112,7 +166,7 @@
     window.setTimeout(function () { el.classList.add('in'); }, delay);
   }
 
-  // the beat sheet — everything is relative to the card landing
+  // the beat sheet, everything is relative to the card landing
   show(paper, 40);
   show(head, 420);
 

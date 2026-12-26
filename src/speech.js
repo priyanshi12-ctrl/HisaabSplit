@@ -1,11 +1,11 @@
-// Web Speech API wrappers — recognition (hi-IN / en-IN) + Hindi TTS readback
+// Web Speech API wrappers, recognition (hi-IN / en-IN) + Hindi TTS readback
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 export function recognitionSupported() { return !!SR; }
 
 export function listen({ lang = 'hi-IN', onInterim, onFinal, onError, onEnd }) {
-  if (!SR) { onError?.('Voice input is not supported in this browser — try Chrome or Edge, or type instead.'); return null; }
+  if (!SR) { onError?.('Voice input is not supported in this browser, try Chrome or Edge, or type instead.'); return null; }
   const rec = new SR();
   rec.lang = lang;
   rec.interimResults = true;
@@ -23,14 +23,14 @@ export function listen({ lang = 'hi-IN', onInterim, onFinal, onError, onEnd }) {
     if (finalText.trim()) onFinal?.(finalText.trim());
   };
   rec.onerror = (e) => {
-    const msg = e.error === 'not-allowed' ? 'Microphone permission denied — allow the mic in your browser.'
-      : e.error === 'no-speech' ? 'Didn\'t hear anything — please try again.'
-      : e.error === 'network' ? 'Voice needs internet — you can type instead.'
-      : 'Voice input failed — you can type instead.';
+    const msg = e.error === 'not-allowed' ? 'Microphone permission denied, allow the mic in your browser.'
+      : e.error === 'no-speech' ? 'Didn\'t hear anything, please try again.'
+      : e.error === 'network' ? 'Voice needs internet, you can type instead.'
+      : 'Voice input failed, you can type instead.';
     onError?.(msg);
   };
   rec.onend = () => onEnd?.();
-  try { rec.start(); } catch { onError?.('Couldn\'t start the microphone — please try again.'); return null; }
+  try { rec.start(); } catch { onError?.('Couldn\'t start the microphone, please try again.'); return null; }
   return rec;
 }
 

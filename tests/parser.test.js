@@ -90,7 +90,7 @@ test('split commands', () => {
   assert.equal(f.amount, 400);
   assert.deepEqual(f.personIds, ['a']);
   // the command must say the item's name in full ("paneer tikka Rahul aur Priya");
-  // a single word of the item name is not a match any more — see tests/regressions.test.js
+  // a single word of the item name is not a match any more, see tests/regressions.test.js
   const a = parseSplitCommand('paneer tikka Rahul aur Priya', people, items);
   assert.equal(a.type, 'assign');
   assert.deepEqual(a.itemIds, ['i1']);
@@ -100,7 +100,7 @@ test('split commands', () => {
 
 // A real phone photo of THE LOCAL DINERS bill (10-year-old print, small JPEG) that the on-device
 // reader could not make out. Every row it produced was letterhead: the address, the shop's phone
-// and its TIN, priced at ₹41,44,0067 and ₹2,80,81,176.93 — a ₹28-crore "bill".
+// and its TIN, priced at ₹41,44,0067 and ₹2,80,81,176.93, a ₹28-crore "bill".
 const letterheadOnly = `THE LOCAL CINERS
 $2075, 4th Cross, 2no Bioch,
 HRBR Layout .Kaiyan Napar.

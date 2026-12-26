@@ -1,4 +1,4 @@
-/* BillBarabar — editorial utility.
+/* BillBarabar, editorial utility.
    Paper surface, ink text, slate hairlines, one terracotta accent. No gradients, no blur, no glow.
    Built at 360 px and widened; every number is tabular so a column of rupees lines up. */
 
@@ -24,7 +24,7 @@
   --accent-text: #0f635c;
   --accent-soft: rgba(18, 118, 110, .08);
   --accent-ring: rgba(18, 118, 110, .34);
-  /* coral: the second voice. Never a button, always a mark — the torn edge, a total, a highlight */
+  /* coral: the second voice. Never a button, always a mark, the torn edge, a total, a highlight */
   --coral: #fe6b5f;
   --coral-deep: #e4554a;
   --coral-soft: rgba(254, 107, 95, .13);
@@ -39,8 +39,9 @@
   --amber: #8a6a1f;
   --amber-soft: rgba(138, 106, 31, .10);
 
-  --radius: 12px;
-  --radius-sm: 8px;
+  /* corners: square-ish on purpose. A receipt is not a bubble. */
+  --radius: 10px;
+  --radius-sm: 6px;
   --shadow: 0 1px 2px rgba(11, 31, 30, .05);
   --ease: cubic-bezier(.2, .8, .25, 1);
   --fast: .14s var(--ease);
@@ -64,7 +65,7 @@ body {
   line-height: 1.5;
   color: var(--ink);
   background: var(--paper);
-  /* a faint ledger grid — paper, not decoration */
+  /* a faint ledger grid, paper, not decoration */
   background-image: radial-gradient(rgba(11, 31, 30, .055) 1px, transparent 1px);
   background-size: 24px 24px;
   -webkit-font-smoothing: antialiased;
@@ -458,7 +459,7 @@ html[data-theme="dark"] .sk-bar::after {
   font-weight: 600; opacity: .7; user-select: none;
 }
 
-/* disclosures: tax, commands, UPI — folded until needed */
+/* disclosures: tax, commands, UPI, folded until needed */
 .disclose { border-top: 1px solid var(--line); margin-top: 8px; }
 .disclose > summary {
   display: flex; align-items: center; gap: 8px;

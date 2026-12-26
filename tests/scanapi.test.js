@@ -1,4 +1,4 @@
-// api/scan.js — the scanning route, run as a plain function with a stubbed fetch.
+// api/scan.js, the scanning route, run as a plain function with a stubbed fetch.
 // Nothing here calls a real model: the point is what the route does with each answer, each bad
 // request, and each failure of the service behind it.
 import { test } from 'node:test';
@@ -334,7 +334,7 @@ test('the scan route refuses a non-JSON request and an oversized body', async ()
   });
 });
 
-// Whatever the provider said — a key name, an account id, a stack of JSON — the reply to the browser
+// Whatever the provider said, a key name, an account id, a stack of JSON, the reply to the browser
 // is one sentence, and the detail stays in the server log.
 test('a provider failure is reported without the provider’s own words', async () => {
   await withEnv({ VISION_API_KEY: KEY }, async () => {

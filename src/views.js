@@ -1,4 +1,4 @@
-// BillBarabar — what the summary screen shows. Pure, so every rule is unit-tested.
+// BillBarabar, what the summary screen shows. Pure, so every rule is unit-tested.
 //
 // Three states of the result screen:
 //   A. nobody has entered what they paid  -> list each share and ask "who paid?". Nobody is
@@ -23,15 +23,15 @@ import { upiLink, payPageLink, whatsappText, UPI_RE } from './upi.js';
 export const PAID_QUESTION = 'Who paid? Enter what each person paid under “Who paid?” below.';
 // What the result screen says about UPI IDs. Kept here so the wording is tested.
 export const UPI_OWNER_UNKNOWN = 'Whose UPI ID this is is not clear, so it is not used.';
-export const UPI_MISSING = 'A pay link only ever uses the own UPI ID of the person who receives the money — add it under “Who paid?” below.';
-export const UPI_ID_NOT_USED = 'The UPI ID at the top is not used here — a pay link only uses the own UPI ID of the person who receives the money, entered under “Who paid?” below.';
-// "No UPI ID for NAME yet — ask them for their UPI ID, then enter it under “Who paid?” below."
+export const UPI_MISSING = 'A pay link only ever uses the own UPI ID of the person who receives the money. Add it under “Who paid?” below.';
+export const UPI_ID_NOT_USED = 'The UPI ID at the top is not used here, a pay link only uses the own UPI ID of the person who receives the money, entered under “Who paid?” below.';
+// "No UPI ID for NAME yet, ask them for their UPI ID, then enter it under “Who paid?” below."
 export const upiMissingNote = (names) => {
   const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : String(names[0] || '');
   if (!list) return UPI_MISSING;
   return names.length > 1
-    ? `No UPI ID for ${list} yet — ask them for their UPI IDs, then enter them under “Who paid?” below.`
-    : `No UPI ID for ${list} yet — ask them for their UPI ID, then enter it under “Who paid?” below.`;
+    ? `No UPI ID for ${list} yet. Ask them for their UPI IDs, then enter them under “Who paid?” below.`
+    : `No UPI ID for ${list} yet. Ask them for their UPI ID, then enter it under “Who paid?” below.`;
 };
 // "Your UPI ID" is the same ID as NAME's own UPI ID, so it is used on NAME's card only
 export const upiOnOwnCard = (name) => `The UPI ID at the top is ${name}’s own UPI ID, so it is used on ${name}’s card only.`;
@@ -39,56 +39,56 @@ export const upiClashNote = (names) => `${names.join(' and ')} have entered the 
 
 /**
  * resultModel({ split, paid, upi, title, origin, note })
- *   split  — the return value of computeSplit
- *   paid   — { [personId]: amount } typed under "Who paid?"
- *   upi    — "Your UPI ID": the UPI ID of the person who should receive the money. It is never
+ *   split: the return value of computeSplit
+ *   paid: { [personId]: amount } typed under "Who paid?"
+ *   upi: "Your UPI ID": the UPI ID of the person who should receive the money. It is never
  *             put next to somebody it is not known to belong to. It is used for a person only when
  *             that person's own UPI ID is the same ID (entered under "Who paid?"). Nobody has said
  *             who paid: it is then the UPI ID on that person's own card. Amounts paid are entered:
  *             it is then the receiver's UPI ID when it is the receiver's own. Otherwise it is not
  *             used. Every payment link uses the own UPI ID of whoever receives the money; the UPI
  *             ID of one person is never used for another person.
- *   title  — bill title, used in the payment note
- *   origin — site origin for tappable https pay links
- *   note   — replaces the payment note shown in UPI apps (never used as a payee name)
+ *   title: bill title, used in the payment note
+ *   origin, site origin for tappable https pay links
+ *   note: replaces the payment note shown in UPI apps (never used as a payee name)
  * Returns everything the screen needs:
- *   phase      — 'ask' (nobody has entered what they paid) | 'blocked' (amounts paid do not add
+ *   phase: 'ask' (nobody has entered what they paid) | 'blocked' (amounts paid do not add
  *                up to the bill total) | 'settle' (they do)
- *   who        — { kind, text }: the line above the result (question, shortfall/excess, or summary)
- *   cards      — per-person share cards ('ask' and 'blocked' only):
+ *   who: { kind, text }: the line above the result (question, shortfall/excess, or summary)
+ *   cards: per-person share cards ('ask' and 'blocked' only):
  *                  { person, amount, lines, upiLink, payUrl, payee, ownId, self, fromTop, upiUnmatched }
  *                  ownId: this person's own UPI ID is entered (he receives the money)
  *                  self:  this card carries a link made out to the card holder himself
- *   transfers  — [{ from, to, amount, upiLink, payUrl, payee, needsReceiverUpi }] to make ('settle' only);
+ *   transfers: [{ from, to, amount, upiLink, payUrl, payee, needsReceiverUpi }] to make ('settle' only);
  *                  payee is always the name of the person who receives the money
- *   upiNotUsed — "Your UPI ID" is entered, but it is not the own UPI ID of anybody who is owed
+ *   upiNotUsed, "Your UPI ID" is entered, but it is not the own UPI ID of anybody who is owed
  *                  money, so it is not used (once amounts paid are entered)
- *   upiUnusedAsk — (ask) "Your UPI ID" is entered, nobody has said who paid, and it is not on any
+ *   upiUnusedAsk, (ask) "Your UPI ID" is entered, nobody has said who paid, and it is not on any
  *                  card: it is not used
- *   upiUnusedAsk — (ask) "Your UPI ID" is entered, nobody has said who paid, and it is not on any
+ *   upiUnusedAsk, (ask) "Your UPI ID" is entered, nobody has said who paid, and it is not on any
  *                  card: it is not used
- *   payeeUnknown — a valid "Your UPI ID" is entered, nobody has said who paid, and it is not clear
+ *   payeeUnknown, a valid "Your UPI ID" is entered, nobody has said who paid, and it is not clear
  *                  whose it is (more than one share is above ₹0), so it is not used. A payee is
  *                  always the person who receives the money, by name, and no UPI ID is ever put
  *                  next to a payee it is not known to belong to.
- *   upiFromTop — (ask) the card that carries "Your UPI ID" because it is the same ID as the card
+ *   upiFromTop, (ask) the card that carries "Your UPI ID" because it is the same ID as the card
  *                  holder's own UPI ID, or null
- *   sharedUpi  — two people entered the same own UPI ID, so that ID is not used for anybody
- *   missingUpi — names of people who need a pay link but have no UPI ID to receive it on
- *   missingAskers — who to ask for that UPI ID: the receivers when that is known, else the people
+ *   sharedUpi: two people entered the same own UPI ID, so that ID is not used for anybody
+ *   missingUpi, names of people who need a pay link but have no UPI ID to receive it on
+ *   missingAskers, who to ask for that UPI ID: the receivers when that is known, else the people
  *                  who would have to pay
- *   receiverNames — names of the people who receive the money (as far as that is known)
- *   clashNames — when two people entered the same own UPI ID: their names; it is then not used
- *   summary    — what is shared on WhatsApp (see summaryText)
+ *   receiverNames, names of the people who receive the money (as far as that is known)
+ *   clashNames, when two people entered the same own UPI ID: their names; it is then not used
+ *   summary: what is shared on WhatsApp (see summaryText)
  */
 export function resultModel({ split, paid = {}, upi = '', title = 'Bill', origin = '', note = null }) {
   const shares = split.shares || [];
   const total = split.total || 0;
   const vpaOk = UPI_RE.test(String(upi || '').trim());
   // only a UPI ID in the standard shape is ever put into a link. It is the ID of the person
-  // who receives the money when "Who paid?" is in — it is then never used for anybody else.
+  // who receives the money when "Who paid?" is in, it is then never used for anybody else.
   const state = paidState(shares, paid, total);
-  // "Your UPI ID" — in the standard shape, or null. Whether it is used is decided below.
+  // "Your UPI ID", in the standard shape, or null. Whether it is used is decided below.
   const topVpa = vpaOk ? String(upi).trim() : null;
   const validUpi = (v) => (v != null && UPI_RE.test(String(v).trim()) ? String(v).trim() : null);
   const upiOf = (p) => validUpi(p.upi);   // a person's OWN UPI ID (entered under "Who paid?"), or null
@@ -136,19 +136,19 @@ export function resultModel({ split, paid = {}, upi = '', title = 'Bill', origin
   const upiUnmatched = !!topVpa && !ownMatch;
   // sharedUpi: two people entered the same own UPI ID, so it is not used for anybody
   const sharedUpi = ownIdsClash;
-  // the payment note names the receiver and the bill — never used as a payee name
-  const billNote = note || (ownMatch ? `Share for ${title} — pay to ${ownMatch.person.name}` : `Share for ${title}`);
+  // the payment note names the receiver and the bill, never used as a payee name
+  const billNote = note || (ownMatch ? `Share for ${title}, pay to ${ownMatch.person.name}` : `Share for ${title}`);
   const shareLines = shares.map(s => `${s.person.name}: ${inr(s.amount)}`);
 
   // ---- who paid ----
   let who;
   if (!state.entered) who = { kind: 'ask', text: PAID_QUESTION };
   else if (!state.matches) who = { kind: state.difference > 0 ? 'short' : 'excess', text: state.message, difference: state.difference };
-  else if (!state.transfers.length) who = { kind: 'even', text: `Amounts paid match the bill total of ${inr(total)} — everyone has paid their share. Nothing to settle.` };
+  else if (!state.transfers.length) who = { kind: 'even', text: `Amounts paid match the bill total of ${inr(total)}, everyone has paid their share. Nothing to settle.` };
   else {
     const payers = state.balances.filter(b => b.paid > 0).map(b => b.person.name);
     const n = state.transfers.length;
-    who = { kind: 'settled', text: `Amounts paid match the bill total of ${inr(total)}.` + (payers.length === 1 ? ` ${payers[0]} paid the bill — ${n === 1 ? '1 payment will square everyone up.' : `${n} payments will square everyone up.`}` : ` ${n === 1 ? '1 payment will square everyone up.' : `${n} payments will square everyone up.`}`) };
+    who = { kind: 'settled', text: `Amounts paid match the bill total of ${inr(total)}.` + (payers.length === 1 ? ` ${payers[0]} paid the bill, ${n === 1 ? '1 payment will square everyone up.' : `${n} payments will square everyone up.`}` : ` ${n === 1 ? '1 payment will square everyone up.' : `${n} payments will square everyone up.`}`) };
   }
 
   // ---- per-person share cards (state A) ----
@@ -157,7 +157,7 @@ export function resultModel({ split, paid = {}, upi = '', title = 'Bill', origin
     : shares.filter(s => !ownUpiId(s.person) && s.amount > 0).map(s => s.person.name);
 
   // Nobody is asked to pay any UPI ID. A card carries a link only when the UPI ID on it is
-  // the card holder's OWN ID — the link is made out to him, with his own ID. A card never
+  // the card holder's OWN ID, the link is made out to him, with his own ID. A card never
   // carries the UPI ID of another person.
 
   const cardFor = (s) => {
@@ -172,7 +172,7 @@ export function resultModel({ split, paid = {}, upi = '', title = 'Bill', origin
       lines: (s.lines || []).slice(0, 4),
       upiLink: args ? upiLink(args) : null,
       payUrl: args ? payPageLink(origin, args) : null,
-      // the payee of the link is the person this card is for — never the bill title
+      // the payee of the link is the person this card is for, never the bill title
       payee: args ? s.person.name : null,
       // this person's own UPI ID is entered -> he receives the money, is not asked to pay,
       // and the link on his card is for the money coming to him
@@ -226,12 +226,12 @@ export function resultModel({ split, paid = {}, upi = '', title = 'Bill', origin
   const transfers = state.transfers.map(t => {
     const hasOwnUpi = t.to.upi != null && String(t.to.upi).trim() !== '';
     const ownUpi = ownUpiId(t.to);
-    const args = ownUpi ? { vpa: ownUpi, payee: t.to.name, amount: t.amount, note: `${title} — settle up` } : null;
+    const args = ownUpi ? { vpa: ownUpi, payee: t.to.name, amount: t.amount, note: `${title}, settle up` } : null;
     return {
       from: t.from, to: t.to, amount: t.amount,
       upiLink: args ? upiLink(args) : null,
       payUrl: args ? payPageLink(origin, args) : null,
-      // the payee is the person who receives the money — never the bill title
+      // the payee is the person who receives the money, never the bill title
       payee: t.to.name,
       // no link: the receiver's own UPI ID is missing (or not in the standard shape)
       needsReceiverUpi: !args && !ownIdsClash,
@@ -272,15 +272,15 @@ export function upiOwnerOf(shares, state, vpa) {
   return owing.length === 1 ? owing[0].person : null;
 }
 
-// The text shared on WhatsApp / copied as the summary — it follows the phase.
+// The text shared on WhatsApp / copied as the summary, it follows the phase.
 export function summaryText(model) {
   const { title, lines } = model.summary;
-  const head = `${title} — split summary\n${lines.join('\n')}`;
-  if (model.phase === 'ask') return `${head}\n\n${model.summary.question}\n\n— BillBarabar`;
-  if (model.phase === 'blocked') return `${head}\n\n${model.summary.question}\n\n— BillBarabar`;
-  if (model.summary.even) return `${head}\n\nAmounts paid match the bill total of ${inr(model.total)} — everyone has paid their share. Nothing to settle.\n\n— BillBarabar`;
+  const head = `${title} · split summary\n${lines.join('\n')}`;
+  if (model.phase === 'ask') return `${head}\n\n${model.summary.question}\n\nBillBarabar`;
+  if (model.phase === 'blocked') return `${head}\n\n${model.summary.question}\n\nBillBarabar`;
+  if (model.summary.even) return `${head}\n\nAmounts paid match the bill total of ${inr(model.total)}, everyone has paid their share. Nothing to settle.\n\nBillBarabar`;
   // every settlement payment has been marked as paid by hand: there is nothing left to ask for
-  if (model.summary.repaidAll) return `${head}\n\nEvery settlement payment has been marked as paid — nothing is left to send.\n\n— BillBarabar`;
+  if (model.summary.repaidAll) return `${head}\n\nEvery settlement payment has been marked as paid, nothing is left to send.\n\nBillBarabar`;
   // settlement: the shares for reference, then only the transfers to make, each with its own link
   return whatsappText({ title, shares: model.summary.shares, payerVpa: null, inrFmt: inr, settleLines: model.summary.settleLines });
 }
@@ -293,26 +293,26 @@ export function payeeNameOf(link) {
   return new URLSearchParams(s.slice(q + 1)).get('pn') || '';
 }
 
-// The one-person WhatsApp text for a share card. The UPI ID in it is the payee's own — and
+// The one-person WhatsApp text for a share card. The UPI ID in it is the payee's own, and
 // the person who receives the money is never asked to pay it to himself: without a pay link
 // the message is only the share itself.
 export function shareMessage(card, title, inrFmt = inr) {
   const who = `${card.person.name}, your share for ${title} is ${inrFmt(card.amount)}.`;
-  if (!card.payUrl) return `${who}\n— BillBarabar`;
+  if (!card.payUrl) return `${who}\nBillBarabar`;
   const payee = card.payee || payeeNameOf(card.payUrl);
-  return `${who}\nPay here (to ${payee}): ${card.payUrl}\n— BillBarabar`;
+  return `${who}\nPay here (to ${payee}): ${card.payUrl}\nBillBarabar`;
 }
 
 // The one-person WhatsApp text for a settlement transfer. It only ever carries the
 // link of that transfer, so the payer is asked once, to the right person.
 export function transferMessage(t, title, inrFmt = inr) {
   const who = `${t.from.name}, please pay ${inrFmt(t.amount)} to ${t.to.name} for ${title}.`;
-  if (!t.payUrl) return `${who}\n— BillBarabar`;
-  return `${who}\nPay here (to ${t.to.name}): ${t.payUrl}\n— BillBarabar`;
+  if (!t.payUrl) return `${who}\nBillBarabar`;
+  return `${who}\nPay here (to ${t.to.name}): ${t.payUrl}\nBillBarabar`;
 }
 
 // A price typed into a box: a non-negative number, or null when it is negative or not a number.
-// The one place where a typed price becomes an item price — used by the add-item form.
+// The one place where a typed price becomes an item price, used by the add-item form.
 export function typedPrice(raw) {
   return parseNonNegative(raw);
 }
@@ -320,7 +320,7 @@ export function typedPrice(raw) {
 // ---------------- receivers and the UPI ID each one needs ----------------
 
 /**
- * receiverUpiRows(model) — settlement is shown: one row per person who has to receive money.
+ * receiverUpiRows(model), settlement is shown: one row per person who has to receive money.
  * Each row carries the amount coming to that person and their own UPI ID, so the screen can
  * ask for it where it matters instead of burying it in the "who paid" rows.
  * Returns [{ person, amount, payers, upi, valid, missing, typedInvalid }], [] before settlement.
@@ -346,7 +346,7 @@ export function receiverUpiRows(model) {
 }
 
 /**
- * shareBlockWarning(model) — what to warn about before a summary is shared or copied, or ''.
+ * shareBlockWarning(model), what to warn about before a summary is shared or copied, or ''.
  * A pay link needs the receiver's own UPI ID; without it the message goes out with a payment
  * that has no link, so the person sharing is warned first.
  */
@@ -366,12 +366,12 @@ export function shareBlockWarning(model) {
 // ---------------- what the photo read, against the printed total ----------------
 
 /**
- * ocrReview(items, billTotal, inrFmt) — the lines a photo produced, checked against the
+ * ocrReview(items, billTotal, inrFmt), the lines a photo produced, checked against the
  * printed bill total, with the lines that need a human marked.
  * Returns { rows, count, sum, total, difference, matches, flagged, message }:
- *   rows   — [{ id, name, qty, price, amount, flagged, reason }]
- *   flagged— how many lines have no price or a ₹0 price
- *   message— one sentence for the screen (always something to say)
+ *   rows: [{ id, name, qty, price, amount, flagged, reason }]
+ *   flagged– how many lines have no price or a ₹0 price
+ *   message– one sentence for the screen (always something to say)
  */
 export function ocrReview(items = [], billTotal = null, inrFmt = inr) {
   const rows = (items || []).map(it => {
@@ -381,7 +381,7 @@ export function ocrReview(items = [], billTotal = null, inrFmt = inr) {
     const flagged = price == null || price === 0;
     return {
       id: it.id, name: it.name, qty, price, amount, flagged,
-      reason: price == null ? 'no price read — type it in' : price === 0 ? 'price read as ₹0 — check it' : '',
+      reason: price == null ? 'no price read, type it in' : price === 0 ? 'price read as ₹0, check it' : '',
     };
   });
   const sum = Math.round(rows.reduce((a, r) => a + r.amount, 0) * 100) / 100;
@@ -393,17 +393,17 @@ export function ocrReview(items = [], billTotal = null, inrFmt = inr) {
   const n = rows.length;
   const lines = `${n} ${n === 1 ? 'line' : 'lines'}`;
   let message;
-  if (!n) message = 'Nothing was read from the photo — try a closer, straighter picture, or type the lines.';
-  else if (total == null) message = `Read ${lines} totalling ${inrFmt(sum)}. No printed total was found — check each line.`;
-  else if (matches) message = `Read ${lines} totalling ${inrFmt(sum)} — matches the bill total of ${inrFmt(total)}.`;
-  else if (difference > 0) message = `Read ${lines} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)} — ${inrFmt(difference)} unaccounted for. Fix the lines marked below.`;
-  else message = `Read ${lines} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)} — ${inrFmt(-difference)} too much. Fix the lines marked below.`;
+  if (!n) message = 'Nothing was read from the photo, try a closer, straighter picture, or type the lines.';
+  else if (total == null) message = `Read ${lines} totalling ${inrFmt(sum)}. No printed total was found, check each line.`;
+  else if (matches) message = `Read ${lines} totalling ${inrFmt(sum)}, matches the bill total of ${inrFmt(total)}.`;
+  else if (difference > 0) message = `Read ${lines} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)}, ${inrFmt(difference)} unaccounted for. Fix the lines marked below.`;
+  else message = `Read ${lines} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)}, ${inrFmt(-difference)} too much. Fix the lines marked below.`;
   return { rows, count: n, sum, total, difference, matches, flagged, message };
 }
 
 // ---------------- fixed amounts ----------------
 
-/** fixedLabel(amount, inrFmt) — the tag next to a person in fixed mode, or '' when they have none. */
+/** fixedLabel(amount, inrFmt), the tag next to a person in fixed mode, or '' when they have none. */
 export function fixedLabel(amount, inrFmt = inr) {
   if (amount == null || amount === '') return '';
   const n = Number(amount);
@@ -412,7 +412,7 @@ export function fixedLabel(amount, inrFmt = inr) {
 }
 
 /**
- * scanReview({ source, items, charges, billTotal }) — the lines a scan produced, ready to be
+ * scanReview({ source, items, charges, billTotal }), the lines a scan produced, ready to be
  * checked and edited. It is the same arithmetic as ocrReview, with three additions the AI path
  * needs: charges are counted in the total, every line keeps its quantity so it can be edited, and
  * the source of the reading is named, because "read by AI" and "read on your device" are not the
@@ -437,9 +437,9 @@ export function scanReview({ source = 'ai', items = [], charges = [], billTotal 
       unitPrice: amount === 0 ? null : Math.round((amount / qty) * 1000) / 1000,
       flagged,
       reason: lineTotal == null || !isFinite(lineTotal)
-        ? 'no amount read — type it in'
-        : amount === 0 ? 'read as ₹0 — check it'
-          : it.flag ? `${it.flag} — check it`
+        ? 'no amount read, type it in'
+        : amount === 0 ? 'read as ₹0, check it'
+          : it.flag ? `${it.flag}, check it`
             : doubtful ? 'check this line' : '',
     };
   });
@@ -466,15 +466,15 @@ export function scanReview({ source = 'ai', items = [], charges = [], billTotal 
     // no charges: the wording is ocrReview's, so the device reading and the AI reading of the
     // same bill say exactly the same thing
     message = ocrReview(rows.map(r => ({ id: r.id, name: r.name, qty: r.qty, price: r.unitPrice })), total, inrFmt).message;
-  } else if (!n) message = 'Nothing was read from the photo — try a closer, straighter picture, or type the lines.';
-  else if (total == null) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)}. No printed total was found — check each line.`;
-  else if (matches) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} — matches the bill total of ${inrFmt(total)}.`;
-  else if (difference > 0) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)} — ${inrFmt(difference)} unaccounted for. Fix the lines marked below.`;
-  else message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)} — ${inrFmt(-difference)} too much. Fix the lines marked below.`;
+  } else if (!n) message = 'Nothing was read from the photo, try a closer, straighter picture, or type the lines.';
+  else if (total == null) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)}. No printed total was found, check each line.`;
+  else if (matches) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)}, matches the bill total of ${inrFmt(total)}.`;
+  else if (difference > 0) message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)}, ${inrFmt(difference)} unaccounted for. Fix the lines marked below.`;
+  else message = `Read ${lines}${chargeNote} totalling ${inrFmt(sum)} but the bill says ${inrFmt(total)}, ${inrFmt(-difference)} too much. Fix the lines marked below.`;
   // a reading that had to be rescaled is said out loud: the amounts on screen are right, but
   // they are not the digits the camera saw, and the person checking the lines deserves to know
   const note = repaired && n
-    ? 'The ₹ sign came through as a digit on this photo, so every amount was one digit too long — each line was corrected against the printed Sub Total and Total.'
+    ? 'The ₹ sign came through as a digit on this photo, so every amount was one digit too long, each line was corrected against the printed Sub Total and Total.'
     : '';
   return { source, rows, charges: chargeRows, count: n, itemsSum, chargesSum, sum, total, difference, matches, flagged, message, note };
 }

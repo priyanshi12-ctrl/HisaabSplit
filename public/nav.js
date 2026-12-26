@@ -1,4 +1,4 @@
-// BillBarabar — page transitions. Going from the landing page into the tool (or back) should
+// BillBarabar, page transitions. Going from the landing page into the tool (or back) should
 // feel like turning a page, not reloading one.
 //
 // Modern Chrome does this natively and needs nothing from here: styles.css declares
@@ -27,7 +27,7 @@
 
   function go(href) {
     root.classList.add(LEAVING);
-    // if anything goes wrong, the link still works — this is a 180 ms courtesy, not a gate
+    // if anything goes wrong, the link still works, this is a 180 ms courtesy, not a gate
     window.setTimeout(function () { window.location.href = href; }, 180);
   }
 

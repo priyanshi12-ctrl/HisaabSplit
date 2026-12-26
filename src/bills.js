@@ -1,4 +1,4 @@
-// BillBarabar — saved bills: a small book of bills kept in this browser.
+// BillBarabar, saved bills: a small book of bills kept in this browser.
 //
 // The bill on screen lives under its own key ('hisaabsplit'), exactly as before; this book is a
 // second key beside it, so adding saved bills cannot lose or overwrite the bill in progress, the
@@ -19,14 +19,14 @@ export function emptyBook() {
   return { v: BILLS_V, bills: [] };
 }
 
-/** cleanName(v) — a bill name as it is shown in the list: one line, 40 characters at most. */
+/** cleanName(v), a bill name as it is shown in the list: one line, 40 characters at most. */
 export function cleanBillName(v) {
   const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, 40);
   return s || 'Bill';
 }
 
 /**
- * parseBook(raw) — the saved-bill book read from storage, or an empty one.
+ * parseBook(raw), the saved-bill book read from storage, or an empty one.
  * It never throws: a value that is not a book, or a bill that is not an object, is dropped,
  * and a book saved by a newer version is still read for what it does understand.
  */
@@ -56,7 +56,7 @@ export function writeBook(storage, book) {
 }
 
 /**
- * saveBill(book, { id, name, bill, now }) — put a copy of the bill in the book.
+ * saveBill(book, { id, name, bill, now }), put a copy of the bill in the book.
  * With an id that is already in the book the entry is replaced in place (a bill saved twice does
  * not appear twice); without one a new entry is made. Returns { book, id, created }.
  */
@@ -71,13 +71,13 @@ export function saveBill(book, { id, name, bill, now = Date.now() } = {}) {
   return { book: { v: BILLS_V, bills }, id: entry.id, created: at < 0 };
 }
 
-/** renameBill(book, id, name) — the same book with one entry renamed. */
+/** renameBill(book, id, name), the same book with one entry renamed. */
 export function renameBill(book, id, name) {
   const base = isPlainObject(book) && Array.isArray(book.bills) ? book : emptyBook();
   return { v: BILLS_V, bills: base.bills.map(b => (b.id === id ? { ...b, name: cleanBillName(name) } : b)) };
 }
 
-/** deleteBill(book, id) — the same book without one entry. */
+/** deleteBill(book, id), the same book without one entry. */
 export function deleteBill(book, id) {
   const base = isPlainObject(book) && Array.isArray(book.bills) ? book : emptyBook();
   return { v: BILLS_V, bills: base.bills.filter(b => b.id !== id) };
@@ -88,7 +88,7 @@ export function findBill(book, id) {
   return list.find(b => b.id === id) || null;
 }
 
-/** bookIsEmpty(book) — true when nothing has been saved yet. */
+/** bookIsEmpty(book), true when nothing has been saved yet. */
 export function bookIsEmpty(book) {
   return !isPlainObject(book) || !Array.isArray(book.bills) || book.bills.length === 0;
 }
@@ -105,7 +105,7 @@ function snapshotOf(bill) {
 }
 
 /**
- * billFromSaved(entry) — a saved entry turned back into the bill on screen, made safe with the
+ * billFromSaved(entry), a saved entry turned back into the bill on screen, made safe with the
  * same normalization a bill read from storage gets (ids repaired, amounts cleaned).
  * Returns { bill, id } where id is the book entry it came from, so saving again updates it.
  */
@@ -115,7 +115,7 @@ export function billFromSaved(entry, newId) {
   return bill;
 }
 
-/** billMeta(bill) — one short line for the saved list: people, total, and what it is. */
+/** billMeta(bill), one short line for the saved list: people, total, and what it is. */
 export function billMeta(bill) {
   const s = isPlainObject(bill) ? bill : {};
   const people = Array.isArray(s.people) ? s.people.length : 0;
@@ -126,7 +126,7 @@ export function billMeta(bill) {
   return { people, items, total, payments };
 }
 
-/** savedWhen(savedAt) — the date a bill was saved, for the list. */
+/** savedWhen(savedAt), the date a bill was saved, for the list. */
 export function savedWhen(savedAt) {
   if (!savedAt) return '';
   try {

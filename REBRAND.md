@@ -182,7 +182,64 @@ removes the flag. If the script never runs, a 3 s timer in the head shows everyt
 first frame. The figures are read off the page and counted back to their exact values, so the
 animation can never leave a wrong number behind.
 
-## 11. Still to do
+## 11. Round five, the aesthetics pass
+
+Your list, in your order.
+
+**Corners, a little less round.** `16px` was bubbly. The receipt card is now `10px`, cards `8px`,
+chips and small squares `6px`, and the phone's body and screen came down from `42 / 32px` to
+`26 / 17px`. The app's own tokens moved with it (`--radius 12 → 10`, `--radius-sm 8 → 6`), so the
+two pages still feel like one product. Circles that mean something, avatars, step numbers, stay
+circles.
+
+**Em dashes: none left.** Zero `—` in `index.html`, `app.html`, `privacy.html`, `pay.html`, `src/`
+and `tests/`. Each one was rewritten rather than swapped for another dash: an aside became a comma,
+a list became a colon or a semicolon, and a second sentence became a full stop. Three small
+consequences worth knowing:
+
+- the shared WhatsApp summary is now `Hotel Annapurna · split summary` and signs off with just
+  `BillBarabar` on its own line, instead of a leading dash;
+- two places used a lone dash as a placeholder for "no amount"; those are now `–` (en dash), which
+  is a glyph, not punctuation;
+- 34 test assertions check that exact wording, so they were updated in the same pass. 256 pass, 0
+  fail afterwards.
+
+**The page uses the window.** The measure went from `1120px` to a single `--shell: 1360px`, and the
+nav, every band and the footer all sit on that one grid now, so nothing is a column down the middle
+with empty margins either side. It is filled without being scattered: text blocks keep their own
+measure (`44–48ch` for prose, `30ch` for headlines), section openings are a two-column header (the
+title on the left, the lede on the right, both on the same baseline), the FAQ title now sits beside
+its list instead of above it, and the footer is one row: mark, fine print, source. The hero fills
+the first screen (`min-height: min(100svh - nav, 820px)`), so the page opens as a whole screen and
+still shows the next band's hairline.
+
+**Slow, on the way in.** Anything marked `data-rv` fades up 26px over `0.95s` and only when it
+reaches the lower part of the screen; siblings in a group wait `70ms` more than the one before, so
+a row of three cards arrives as a small wave rather than a block. The hidden state is set before
+the first paint by a flag on `<html>` (no flash), and there is a 4 s failsafe plus a
+`prefers-reduced-motion` opt-out that shows everything at once. After a full scroll of the page,
+48 of 48 marked elements end at `opacity: 1`; nothing stays invisible.
+
+**"Five steps" got its own, softer treatment.** The steps used to snap between `opacity .42` and
+`1`. Now:
+
+| Before | Now |
+|---|---|
+| step opacity flipped in `.35s` | `0.8s` cross-fade and a 6px lift, and the heading warms from grey to ink |
+| one number was teal, the rest outline | numbers fill teal as they are passed, and the active one keeps a soft ring |
+| no line between the steps | a hairline rail runs down the numbers and turns teal behind you as you go |
+| the phone's sections popped open in `.5s` | `0.75–0.85s`, on the same easing as the rest of the page, so the screen settles instead of flipping |
+
+**Small things that read as "professional".** A hairline rule before every kicker; a sticky nav that
+grows a soft shadow once the page has moved, with one quiet "Split a bill" button on the right; the
+hero facts using small squares instead of ticks, so the only ticks on the page are the ones that
+mean "this adds up"; cards that lift `3px` on hover with a hairline shadow, buttons that lift `1px`.
+
+Not done, and worth saying: this is still the landing page and the app, no photographs, no claims I
+cannot point at in the code. Nothing is deployed yet, so `billbarabar.vercel.app` is still the
+previous build until you upload this.
+
+## 12. Still to do
 
 - [x] Photos — no photographs, by choice; the four panels are drawn
 - [ ] Real domain, if not `billbarabar.vercel.app`

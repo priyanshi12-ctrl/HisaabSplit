@@ -24,7 +24,7 @@ kul 225`,
     people: ['Ravi', 'Sunita'],
   },
   goa: {
-    title: "Goa trip — Britto's",
+    title: "Goa trip, Britto's",
     text: `BRITTO'S BAR & RESTAURANT
 2 Fish Thali 700
 1 Prawn Balchao 380

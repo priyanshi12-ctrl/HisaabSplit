@@ -1,4 +1,4 @@
-// Unique ids for items, charges and people — and repair of ids that were saved
+// Unique ids for items, charges and people, and repair of ids that were saved
 // by older versions of the app.
 
 let counter = 0;
@@ -13,7 +13,7 @@ export function makeId() {
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * repairIds(state, newId = makeId) — a saved bill whose items, charges and people all
+ * repairIds(state, newId = makeId), a saved bill whose items, charges and people all
  * have unique ids, and whose references follow the repairs. Returns a new object
  * with repaired lists (the input is not changed).
  * Fixes: missing ids, ids that repeat inside a list, an id shared between two lists,
@@ -24,7 +24,7 @@ export function repairIds(state, newId = makeId) {
   if (!isPlainObject(state)) return state;
   state = { ...state };
   const taken = new Set();
-  // first id seen for each original id — a later duplicate is re-pointed to it
+  // first id seen for each original id, a later duplicate is re-pointed to it
   const firstPersonId = new Map();
 
   const fixList = (list, isPeople) => {

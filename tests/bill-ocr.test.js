@@ -40,7 +40,7 @@ test('rupee sign read as a leading digit', () => {
   assert.deepStrictEqual(r.extras.map(e => e.amount), [33.5, 33.5]);
 });
 
-// The ₹ next to a tax line is read as a stray X, %, & or a doubled letter — "CGST: 25% X",
+// The ₹ next to a tax line is read as a stray X, %, & or a doubled letter, "CGST: 25% X",
 // "SGST: 2.5% XX". Those crumbs are not words of the charge.
 test('a charge label drops the stray letters the ₹ leaves behind', () => {
   const one = (line) => parseBillText(`Item Price\nX 10 1 10\nSub-Total: 10\n${line}\nMode: Cash Total: 18.25`).extras;

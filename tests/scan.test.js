@@ -1,4 +1,4 @@
-// src/scan.js — the browser side of AI scanning: the switch, the size checks, the upload, and
+// src/scan.js, the browser side of AI scanning: the switch, the size checks, the upload, and
 // every way it is allowed to fail (each of which ends in the device reading instead).
 import { test } from 'node:test';
 import assert from 'node:assert';
@@ -12,7 +12,7 @@ import { SCAN_LIMITS } from '../src/scanparse.js';
 const jpegBytes = 3000;
 const dataUrl = (bytes = jpegBytes, type = 'image/jpeg') => `data:${type};base64,${Buffer.from('x'.repeat(bytes)).toString('base64')}`;
 
-// a stand-in for a picked photo — FileReader in Node reads a Blob, so this behaves like the browser
+// a stand-in for a picked photo, FileReader in Node reads a Blob, so this behaves like the browser
 const photo = (bytes = 3000, type = 'image/jpeg') => new Blob([new Uint8Array(bytes)], { type });
 
 function memoryStorage(initial = {}) {
@@ -149,7 +149,7 @@ test('scan: every failure the server can answer is a reason the caller can fall 
   }
 });
 
-test('scan: a timeout and a dead network end the same way — the device reads the photo', async () => {
+test('scan: a timeout and a dead network end the same way, the device reads the photo', async () => {
   resetScanGate();
   const abort = async () => { const e = new Error('aborted'); e.name = 'AbortError'; throw e; };
   const timedOut = await scanWithAI(photo(), { fetchImpl: fakeFetch(abort), now: 100000 });

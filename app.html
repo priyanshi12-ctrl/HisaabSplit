@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script>try{var hsT=localStorage.getItem("hs-theme");if(hsT==="light"||hsT==="dark"){document.documentElement.setAttribute("data-theme",hsT)}else{document.documentElement.setAttribute("data-theme","light")}}catch(e){}</script>
-  <title>BillBarabar — split any bill, to the paisa</title>
-  <meta name="description" content="Split any bill exactly, to the paisa — by photo, voice or a typed list. Item-wise shares, UPI links and QR codes, all in the browser. No login. Printed bills read best. With AI scanning on, a bill photo is sent to a scanning service to be read; switch it off and photos are read on your device. Voice input may use your browser's online speech service." />
-  <meta property="og:title" content="BillBarabar — split any bill, to the paisa" />
+  <title>BillBarabar: split any bill, to the paisa</title>
+  <meta name="description" content="Split any bill exactly, to the paisa, by photo, voice or a typed list. Item-wise shares, UPI links and QR codes, all in the browser. No login. Printed bills read best. With AI scanning on, a bill photo is sent to a scanning service to be read; switch it off and photos are read on your device. Voice input may use your browser's online speech service." />
+  <meta property="og:title" content="BillBarabar, split any bill, to the paisa" />
   <meta property="og:description" content="Photo, voice or text. Shares that add up to the total, and a UPI link for every person." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://billbarabar.vercel.app/" />
@@ -14,9 +14,9 @@
   <meta property="og:image" content="https://billbarabar.vercel.app/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="BillBarabar — a bill split down the middle into two halves." />
+  <meta property="og:image:alt" content="BillBarabar, a bill split down the middle into two halves." />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="BillBarabar — split any bill, to the paisa" />
+  <meta name="twitter:title" content="BillBarabar, split any bill, to the paisa" />
   <meta name="twitter:description" content="Photo, voice or text. Shares that add up to the total, and a UPI link for every person." />
   <meta name="twitter:image" content="https://billbarabar.vercel.app/og-image.png" />
   <meta name="theme-color" content="#faf9f4" />
@@ -31,14 +31,14 @@
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/patch.css" />
   <style>/* the lines are already listed in the Bill card: show only the scan message here.
-     The foot keeps its Start-new-bill button — that is a control, not a second list. */
+     The foot keeps its Start-new-bill button, that is a control, not a second list. */
   .ocr-review .ocr-ai-fail{margin:10px 0 0;font-size:13px;line-height:1.5}
   .ocr-review .ocr-ai-fail .btn{margin-left:6px;vertical-align:baseline}
   .ocr-review .ocr-lines,.ocr-review .ocr-charges,.ocr-review .ocr-sum{display:none}</style>
 </head>
 <body>
 <header class="nav" id="top">
-  <a class="brand" href="/" aria-label="BillBarabar — home">
+  <a class="brand" href="/" aria-label="BillBarabar, home">
     <svg class="logo" viewBox="0 0 64 71" width="26" height="29" aria-hidden="true" focusable="false">
       <path class="logo-body" d="M12 11a7 7 0 0 1 7-7h26a7 7 0 0 1 7 7v29l-6.667-6-6.667 6-6.666-6-6.667 6-6.667-6-6.666 6z"/>
       <rect class="logo-bar" x="12" y="46" width="40" height="7.5" rx="3.75"/>
@@ -306,7 +306,7 @@
           </summary>
           <label class="field-label" for="upiId">UPI ID</label>
           <input id="upiId" placeholder="name@okhdfcbank" autocomplete="off" />
-          <p class="upi-note">Used only where it is that person's own UPI ID — never for anybody else.</p>
+          <p class="upi-note">Used only where it is that person's own UPI ID, never for anybody else.</p>
         </details>
 
         <p style="white-space:pre-line" class="who-note" id="whoNote" hidden></p>
@@ -324,7 +324,7 @@
 
         <div class="settle-wrap" id="settleWrap" hidden>
           <h3 class="settle-title">Who paid?</h3>
-          <p class="hint">This is who paid the bill, not what anyone has paid back — repayments are tracked above, under “Settle up”. Amounts must add up to the bill total.</p>
+          <p class="hint">This is who paid the bill, not what anyone has paid back. Repayments are tracked above, under “Settle up”. Amounts must add up to the bill total.</p>
           <div class="who-paid" id="whoPaid"></div>
         </div>
 
@@ -357,7 +357,7 @@
       <button class="btn btn-ghost btn-small" id="cropFull">Read the whole photo</button>
       <button class="btn btn-ghost btn-small" id="cropCancel">Cancel</button>
     </div>
-    <p class="hint small" id="cropHint">A bill fills most of the frame — drag over just the item lines if the edges are cluttered.</p>
+    <p class="hint small" id="cropHint">A bill fills most of the frame; drag over just the item lines if the edges are cluttered.</p>
   </div>
 </div>
 

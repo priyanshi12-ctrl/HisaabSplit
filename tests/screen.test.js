@@ -19,9 +19,9 @@ test('screen: after the payer is known, each receiver gets a required UPI ID box
   const boxes = recvInputs(app);
   assert.equal(boxes.length, 1, 'only the person who receives money is asked');
   assert.match(app.text(app.$('#receiverUpi')), /Sunita/);
-  assert.match(app.text(app.$('#receiverUpi')), /Missing — no pay link or QR for this person yet\./);
+  assert.match(app.text(app.$('#receiverUpi')), /Missing, no pay link or QR for this person yet\./);
   assert.equal(app.$$('#receiverUpi .recv-row.missing').length, 1);
-  assert.equal(boxes[0].getAttribute('placeholder'), 'name@bank — required');
+  assert.equal(boxes[0].getAttribute('placeholder'), 'name@bank, required');
   assert.match(boxes[0].getAttribute('aria-label'), /required/i);
   assert.deepEqual(app.errors, []);
 });
@@ -38,7 +38,7 @@ test('screen: the ID entered for a receiver produces the pay link on screen and 
   typeValue(app, recvInputs(app)[0], 'sunita@okhdfcbank');
   assert.equal(app.saved().people.find(p => p.name === 'Sunita').upi, 'sunita@okhdfcbank', 'saved');
   assert.equal(app.$$('#receiverUpi .recv-row.missing').length, 0);
-  assert.match(app.text(app.$('#receiverUpi')), /Saved — used for this person only\./);
+  assert.match(app.text(app.$('#receiverUpi')), /Saved, used for this person only\./);
 
   const link = app.$('#resultSettle .pay-link');
   assert.ok(link, 'the pay link is printed on screen');
@@ -84,7 +84,7 @@ test('screen: fixed mode labels who is on a fixed amount and Clear starts over',
   assert.match(app.text(app.$('#panel-3')), /splits the rest/, 'nobody is fixed yet');
   typeValue(app, inputs[0], '100');
   assert.match(app.text(app.$('#panel-3 .fixed-row')), /fixed ₹100/);
-  assert.match(app.text(app.$('#panel-3 .fixed-bar')), /1 of 2 on a fixed amount — Ravi fixed ₹100/);
+  assert.match(app.text(app.$('#panel-3 .fixed-bar')), /1 of 2 on a fixed amount, Ravi fixed ₹100/);
   assert.equal(app.saved().fixed[app.saved().people[0].id], 100);
 
   const clear = [...app.$$('#panel-3 .fixed-bar button')].find(b => /Clear/.test(b.textContent));
@@ -121,7 +121,7 @@ test('screen: the photo can come from the camera or the gallery, and there is a 
   assert.deepEqual(app.errors, []);
 });
 
-// "Next: who was there?" swapped the panel and left the viewport wherever it happened to be — the
+// "Next: who was there?" swapped the panel and left the viewport wherever it happened to be, the
 // page had got shorter above it, so people landed on the marketing sections. The step change now
 // brings the app card back under the sticky header.
 test('a step change brings the app card back into view, and loading the page does not', async () => {
@@ -130,7 +130,7 @@ test('a step change brings the app card back into view, and loading the page doe
   app.window.scrollTo = (...args) => { calls.push(args[0]); };
   assert.deepEqual(calls, [], 'booting the app does not scroll anywhere');
 
-  // a bill with one line — editing the same screen must not move the page
+  // a bill with one line, editing the same screen must not move the page
   app.window.document.querySelector('#itemName').value = 'Chai';
   app.window.document.querySelector('#itemPrice').value = '20';
   app.window.document.querySelector('#addItemForm').dispatchEvent(new app.window.Event('submit'));
@@ -145,7 +145,7 @@ test('a step change brings the app card back into view, and loading the page doe
   assert.deepEqual(app.errors, []);
 });
 
-// Clearing the bill replaces the whole state, and an empty state is already on step 1 — so the step
+// Clearing the bill replaces the whole state, and an empty state is already on step 1, so the step
 // never changes and setStep() has nothing to notice. The person was left wherever the summary's long
 // panel had scrolled to, which is the "See it without a bill" samples below the app.
 test('a new bill asked for from the summary brings the app back into view', async () => {
@@ -172,7 +172,7 @@ test('a new bill asked for from the summary brings the app back into view', asyn
 });
 
 // A bill is text from outside: a photo, a pasted SMS, a spoken line. Anything that lands in the DOM
-// goes through escapeHtml — the hero preview was the one place that did not.
+// goes through escapeHtml, the hero preview was the one place that did not.
 test('an item name from a bill cannot inject markup into the page', async () => {
   const app = await bootApp(new Map());
   const doc = app.window.document;

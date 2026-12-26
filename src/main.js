@@ -1,4 +1,4 @@
-// BillBarabar — main app
+// BillBarabar, main app
 import { parseBillText, parseSpokenItems, parsePeopleCommand, parseSplitCommand } from './parser.js';
 import { computeSplit, itemsSum, itemTotal, inr } from './split.js';
 import { UPI_RE, whatsappUrl } from './upi.js';
@@ -30,7 +30,7 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const COLORS = ['#e7b72e', '#b7bd3a', '#7fb069', '#d08c1e', '#9aa22b', '#c2b280', '#8fa31e', '#e3c567'];
 
 // ---------- state ----------
-// v:3 — a bill saved by an older version is discarded on load (it could hold wrong
+// v:3, a bill saved by an older version is discarded on load (it could hold wrong
 // prices and repeated ids); only the UPI ID is kept. Ids are unique on every page load.
 let S = emptyState();
 const nid = () => makeId();
@@ -57,7 +57,7 @@ function toast(msg) {
 // ---------- voice helper ----------
 function startVoice({ onFinal, interimEl, btn, liveEl }) {
   if (activeRec) { try { activeRec.stop(); } catch {} activeRec = null; }
-  if (!recognitionSupported()) { toast('Voice input needs Chrome or Edge — or just type instead'); return; }
+  if (!recognitionSupported()) { toast('Voice input needs Chrome or Edge, or just type instead'); return; }
   btn?.classList.add('listening');
   if (liveEl) liveEl.hidden = false;
   const stopUi = () => { btn?.classList.remove('listening'); if (liveEl) liveEl.hidden = true; activeRec = null; };
@@ -94,7 +94,7 @@ function heroRender(items, spoken) {
     total += amt;
     const li = document.createElement('li');
     li.style.animationDelay = (i * 0.12) + 's';
-    li.innerHTML = `<span>${escapeHtml(it.name)}${it.qty > 1 ? ' × ' + it.qty : ''}</span><span>${it.price != null ? inr(amt) : '—'}</span>`;
+    li.innerHTML = `<span>${escapeHtml(it.name)}${it.qty > 1 ? ' × ' + it.qty : ''}</span><span>${it.price != null ? inr(amt) : '–'}</span>`;
     ul.appendChild(li);
   });
   $('#heroTotal').textContent = inr(total);
@@ -106,7 +106,7 @@ $('#heroMic').addEventListener('click', () => {
     interimEl: $('#heroStatus'),
     onFinal: (t) => {
       const items = safeItems(parseSpokenItems(t));
-      if (!items.length) { $('#heroStatus').textContent = 'Didn\'t catch that — try saying “2 chai 40”'; return; }
+      if (!items.length) { $('#heroStatus').textContent = 'Didn\'t catch that, try saying “2 chai 40”'; return; }
       heroRender(items, t);
     },
   });
@@ -159,7 +159,7 @@ function setStep(n) {
   if (n !== was) scrollToApp();
 }
 
-// scrollToApp() — put the top of the workspace under the sticky header (never past the top of the
+// scrollToApp(), put the top of the workspace under the sticky header (never past the top of the
 // page). Guarded: a browser without window.scrollTo, or a test, simply does nothing.
 function scrollToApp() {
   const card = document.querySelector('.workspace') || $('#app');
@@ -242,7 +242,7 @@ function renderItems() {
       li.querySelector('.i-name').addEventListener('change', e => { it.name = e.target.value.trim() || it.name; save(); renderSplit(); });
       li.querySelector('.i-qty').addEventListener('change', e => { it.qty = Math.max(1, parseInt(e.target.value.replace(/[,₹\s]/g, '')) || 1); save(); renderTotals(); renderSplit(); });
       li.querySelector('.i-price').addEventListener('change', e => {
-        // "1,000" is 1000; a negative or unreadable price is rejected — the old price stays
+        // "1,000" is 1000; a negative or unreadable price is rejected, the old price stays
         const r = readAmountInput(e.target.value);
         if (!r.empty && r.value == null) {
           toast('A price must be a number of ₹0 or more');
@@ -292,7 +292,7 @@ function renderExtras() {
       } else {
         const r = readAmountInput(e.target.value);
         if (!r.empty && r.value == null) {
-          toast('A charge can\'t be negative — rename it “Discount” to take money off the bill');
+          toast('A charge can\'t be negative, rename it “Discount” to take money off the bill');
           e.target.value = ex.amount != null ? ex.amount : '';
           return;
         }
@@ -341,8 +341,8 @@ function renderTotals() {
   if (S.billTotal != null && S.items.length) {
     const diff = Math.abs(sum - S.billTotal);
     note.hidden = false;
-    if (diff < 1) { note.className = 'mismatch ok'; note.textContent = `Matches the bill total of ${inr(S.billTotal)} — looks good`; }
-    else { note.className = 'mismatch warn'; note.textContent = `The bill says ${inr(S.billTotal)} but the items add up to ${inr(sum)} — a difference of ${inr(diff)}. Splits will use the bill total, so shares always add up to it. Add a missing line or fix a price.`; }
+    if (diff < 1) { note.className = 'mismatch ok'; note.textContent = `Matches the bill total of ${inr(S.billTotal)}, looks good`; }
+    else { note.className = 'mismatch warn'; note.textContent = `The bill says ${inr(S.billTotal)} but the items add up to ${inr(sum)}, a difference of ${inr(diff)}. Splits will use the bill total, so shares always add up to it. Add a missing line or fix a price.`; }
   } else note.hidden = true;
 }
 
@@ -362,11 +362,11 @@ function applyBillText(txt) {
   const r = parseBillText(txt);
   const spoken = r.items.length <= 1 ? parseSpokenItems(txt) : [];
   let items = r.items.length ? r.items : spoken;
-  if (!items.length) { toast('No items found — keep a name and price on each line, like “naan 40”'); return; }
+  if (!items.length) { toast('No items found, keep a name and price on each line, like “naan 40”'); return; }
   // a line like "chai -20" is still an item, but its negative price is thrown away
   if (items.some(it => (it.price != null && it.price < 0) || it.price == null)) {
     const neg = items.some(it => (it.price != null && it.price < 0) || /[-−]\s*\d/.test(String(it.name)));
-    if (neg) toast('A price can\'t be negative — add it by hand');
+    if (neg) toast('A price can\'t be negative, add it by hand');
   }
   items = safeItems(items).map(it => (it.price == null && /[-−]\s*\d/.test(String(it.name)) ? { ...it, name: cleanName(it.name) } : it));
   S.items.push(...items.map(it => ({ ...it, id: nid() })));
@@ -404,7 +404,7 @@ $$('.sample-bill, .sample-card').forEach(b => b.addEventListener('click', () => 
   S.people = s.people.map((n, i) => ({ id: nid(), name: n, color: COLORS[i % COLORS.length] }));
   save(); renderItems(); renderPeople(); setStep(1);
   $('#app').scrollIntoView({ behavior: 'smooth' });
-  toast(`${s.title} loaded — with ${s.people.length} people`);
+  toast(`${s.title} loaded, with ${s.people.length} people`);
 }));
 
 // voice item add
@@ -413,16 +413,16 @@ $('#btnSpeakItems').addEventListener('click', () => {
     btn: $('#btnSpeakItems'), liveEl: $('#voiceLive'), interimEl: null,
     onFinal: (t) => {
       const items = safeItems(parseSpokenItems(t));
-      if (!items.length) { toast('Didn\'t catch that — try saying “2 naan 80”'); return; }
+      if (!items.length) { toast('Didn\'t catch that, try saying “2 naan 80”'); return; }
       S.items.push(...items.map(it => ({ ...it, id: nid() })));
       save(); renderItems(); renderSplit();
-      toast(`Heard: ${items.map(i => i.name).join(', ')} — added`);
+      toast(`Heard: ${items.map(i => i.name).join(', ')}, added`);
     },
   });
 });
 $('#voiceStop').addEventListener('click', () => { try { activeRec?.stop(); } catch {} });
 
-// photo OCR — camera or gallery, then a crop step, then the reading
+// photo OCR, camera or gallery, then a crop step, then the reading
 let pendingPhoto = null;     // the file waiting to be cropped
 let cropSel = null;          // the selection on screen, in display pixels
 let cropSize = null;         // the photo's size, noted when it loads (the preview is gone by read time)
@@ -433,8 +433,8 @@ $('#scanNote').textContent = SCAN_NOTE;
 $('#scanAi').addEventListener('change', (e) => {
   setAiScan(window.localStorage, e.target.checked);
   toast(e.target.checked
-    ? 'AI scanning on — photos are sent to the scanning service to be read'
-    : 'AI scanning off — photos are read on your device');
+    ? 'AI scanning on, photos are sent to the scanning service to be read'
+    : 'AI scanning off, photos are read on your device');
 });
 
 $('#btnPhoto').addEventListener('click', () => $('#fileInput').click());
@@ -448,7 +448,7 @@ for (const id of ['#fileInput', '#galleryInput']) {
 }
 
 // A photo that could not be opened used to leave the crop step on a black square with no word
-// about it, and the failure only showed up later as "OCR couldn't run — check your internet".
+// about it, and the failure only showed up later as "OCR couldn't run, check your internet".
 // So the file is checked first: right kind, small enough, and an image the browser can decode.
 export const PHOTO_LIMIT = { maxBytes: 15 * 1024 * 1024 };
 function pickPhoto(file) {
@@ -457,12 +457,12 @@ function pickPhoto(file) {
   const heic = /^image\/(heic|heif)$/.test(type) || /\.(heic|heif)$/.test(name);
   if (!type.startsWith('image/') || heic) {
     toast(heic
-      ? 'The browser cannot open an iPhone HEIC photo — in Photos use “Share as JPEG”, or pick another photo'
-      : 'That file is not a photo — pick a JPEG or PNG of the bill');
+      ? 'The browser cannot open an iPhone HEIC photo, in Photos use “Share as JPEG”, or pick another photo'
+      : 'That file is not a photo, pick a JPEG or PNG of the bill');
     return;
   }
   if (file.size > PHOTO_LIMIT.maxBytes) {
-    toast(`That photo is ${(file.size / (1024 * 1024)).toFixed(1)} MB — please use one under 15 MB`);
+    toast(`That photo is ${(file.size / (1024 * 1024)).toFixed(1)} MB, please use one under 15 MB`);
     return;
   }
   openCrop(file);
@@ -493,7 +493,7 @@ function openCrop(file) {
 // Android phone, a PDF renamed to .jpg). Close the crop step and say what to do instead.
 function photoUnreadable() {
   closeCrop();
-  toast('That photo could not be opened — try another one, or type/speak the bill');
+  toast('That photo could not be opened, try another one, or type/speak the bill');
 }
 function closeCrop() {
   const img = $('#cropImg');
@@ -510,7 +510,7 @@ $('#cropRead').addEventListener('click', () => {
   const sel = cropSel;
   const size = cropSize;
   if (!f) return;
-  if (!sel) { toast('Drag a box on the photo first — or tap “Read the whole photo”'); return; }
+  if (!sel) { toast('Drag a box on the photo first, or tap “Read the whole photo”'); return; }
   closeCrop();
   runOcr(f, sel, size);
 });
@@ -548,7 +548,7 @@ $('#cropRead').addEventListener('click', () => {
 // ---- read the photo ----
 // The photo is read in two ways. First the AI scan: the cropped, compressed photo goes to
 // /api/scan, which asks a vision model for the lines. If that is switched off, not deployed, slow
-// or unsure, the same photo is read on the device with Tesseract — so scanning never becomes the
+// or unsure, the same photo is read on the device with Tesseract, so scanning never becomes the
 // only way to get a bill in.
 async function runOcr(file, sel, size) {
   const st = $('#ocrStatus');
@@ -586,7 +586,7 @@ async function runOcr(file, sel, size) {
   try {
     const text = await readOnDevice(cropped, (p) => { st.textContent = `Reading the bill… ${Math.round(p * 100)}%`; });
     reading(false);
-    if (!text.trim()) { toast('Couldn\'t read the bill — try a tighter crop, or speak/type the items'); return; }
+    if (!text.trim()) { toast('Couldn\'t read the bill, try a tighter crop, or speak/type the items'); return; }
     $('#pasteBox').hidden = false;
     $('#billText').value = text.trim();
     const r = parseBillText(text);
@@ -604,18 +604,18 @@ async function runOcr(file, sel, size) {
         repaired: !!r.repaired,
       };
       showScanReview();
-      toast(`Found ${r.items.length} items from the photo — give them a quick check`);
+      toast(`Found ${r.items.length} items from the photo, give them a quick check`);
     } else {
       $('#ocrReview').hidden = false;
       $('#ocrReview').className = 'ocr-review warn';
       $('#ocrReview').innerHTML = '<p class="ocr-msg">That photo could not be read well enough to find any items. '
-        + 'Try a tighter, sharper photo — or type the lines below, or speak them.</p>' + aiFailHtml();
+        + 'Try a tighter, sharper photo, or type the lines below, or speak them.</p>' + aiFailHtml();
       wireRetryAI();
-      toast('That photo could not be read — try a sharper one');
+      toast('That photo could not be read, try a sharper one');
     }
   } catch {
     reading(false);
-    toast('The photo could not be read — check your internet, or speak/type the items');
+    toast('The photo could not be read, check your internet, or speak/type the items');
   }
 }
 
@@ -654,7 +654,7 @@ function applyScan(review, source) {
     conf: r.lineTotal == null ? 'low' : 'ok',
   }));
   const charges = review.charges.map(c => ({ id: nid(), label: c.label, amount: c.amount }));
-  // a printed total a few paise off the sum is the bill's own round-off — the same rule the
+  // a printed total a few paise off the sum is the bill's own round-off, the same rule the
   // on-device reading applies, so both paths land on the line the paper prints
   if (review.total != null) {
     const sum = Math.round((items.reduce((a, i) => a + (i.price == null ? 0 : i.price * i.qty), 0)
@@ -663,7 +663,7 @@ function applyScan(review, source) {
     if (diff !== 0 && Math.abs(diff) < 1) charges.push({ id: nid(), label: 'Round Off', amount: diff });
   }
   // a new photo is a new bill: the lines and charges from the last one go, exactly as they do on
-  // the device path — otherwise two scans leave two bills tangled together
+  // the device path, otherwise two scans leave two bills tangled together
   S.items = [];
   S.extras = [];
   S.items.push(...items);
@@ -673,8 +673,8 @@ function applyScan(review, source) {
   save(); renderItems(); renderSplit();
   showScanReview();
   toast(source === 'ai'
-    ? `${items.length} items read by AI scanning — check them before splitting`
-    : `Found ${items.length} items from the photo — give them a quick check`);
+    ? `${items.length} items read by AI scanning, check them before splitting`
+    : `Found ${items.length} items from the photo, give them a quick check`);
 }
 
 // The review, built from the bill as it stands: the scanned lines, their charges, and the
@@ -705,11 +705,11 @@ function reviewMessage(r) {
 }
 
 // Why the AI reading did not happen, and the one button that fixes it. The AI reads these photos
-// far better than Tesseract does, so a failed attempt is worth a second try on the same photo —
+// far better than Tesseract does, so a failed attempt is worth a second try on the same photo –
 // the cooldown and the one-scan gate are bypassed for it (the person asked, once).
 function aiFailHtml() {
   if (!lastAiFail || !lastPhoto) return '';
-  return `<p class="ocr-ai-fail">AI scanning could not read this photo (${escapeHtml(lastAiFail.error)}) — `
+  return `<p class="ocr-ai-fail">AI scanning could not read this photo (${escapeHtml(lastAiFail.error)}), `
     + `this bill was read on your device. <button type="button" class="btn btn-ghost btn-small" id="btnRetryAi">Try AI again</button></p>`;
 }
 
@@ -718,7 +718,7 @@ function aiFailHtml() {
 // mangled lines are, so the choice is in front of the person rather than buried in a switch.
 function aiOffHtml(source) {
   if (source === 'ai' || aiScanOn(window.localStorage)) return '';
-  return '<p class="ocr-note">AI scanning is off, so this photo was read on your device — which is much '
+  return '<p class="ocr-note">AI scanning is off, so this photo was read on your device, which is much '
     + 'weaker on a phone photo. Switch AI scanning back on above and scan the same photo again for a better read.</p>';
 }
 
@@ -799,7 +799,7 @@ function showScanReview() {
       item.conf = v.value == null ? 'low' : 'ok';
       delete item.flag;
       save(); renderItems(); renderSplit(); showScanReview();
-      toast(v.value == null ? 'Line total cleared' : `${item.name} — ${inr(v.value)}`);
+      toast(v.value == null ? 'Line total cleared' : `${item.name}, ${inr(v.value)}`);
     });
     li.querySelector('.ol-del').addEventListener('click', () => {
       S.items = S.items.filter(x => x.id !== item.id);
@@ -846,7 +846,7 @@ function showScanReview() {
 }
 
 $('#toStep2').addEventListener('click', () => {
-  if (!S.items.length) { toast('Add the bill first — photo, voice or text'); return; }
+  if (!S.items.length) { toast('Add the bill first, photo, voice or text'); return; }
   setStep(2);
 });
 
@@ -904,7 +904,7 @@ $('#btnSpeakPeople').addEventListener('click', () => {
     onFinal: (t) => {
       const names = parsePeopleCommand(t);
       const n = addPeople(names);
-      toast(n ? `${n} added` : 'Didn\'t catch the names — try saying “Vidyut, Mohor”');
+      toast(n ? `${n} added` : 'Didn\'t catch the names, try saying “Vidyut, Mohor”');
     },
   });
 });
@@ -954,7 +954,7 @@ function renderSplit() {
         btn.className = 'pick toggle-person' + (on ? ' on' : '');
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         btn.dataset.pid = p.id;
-        btn.setAttribute('aria-label', `${p.name} — ${on ? 'on' : 'not on'} ${it.name}`);
+        btn.setAttribute('aria-label', `${p.name}, ${on ? 'on' : 'not on'} ${it.name}`);
         btn.innerHTML = `<span class="avatar" style="background:${safeColor(p.color)}">${escapeHtml(initial(p.name))}</span>`
           + `<span class="pick-name">${escapeHtml(p.name)}</span>`;
         btn.addEventListener('click', () => {
@@ -984,11 +984,11 @@ function renderSplit() {
       const fixedWho = S.people.filter(p => S.fixed[p.id] != null && S.fixed[p.id] !== '');
       if (!fixedWho.length) { if (bar) bar.remove(); bar = null; return; }
       if (!bar) { bar = document.createElement('div'); bar.className = 'fixed-bar'; list.after(bar); }
-      bar.innerHTML = `<span>${fixedWho.length} of ${S.people.length} on a fixed amount — ${fixedWho.map(p => escapeHtml(p.name) + ' ' + escapeHtml(fixedLabel(S.fixed[p.id], inr))).join(', ')}</span>`;
+      bar.innerHTML = `<span>${fixedWho.length} of ${S.people.length} on a fixed amount, ${fixedWho.map(p => escapeHtml(p.name) + ' ' + escapeHtml(fixedLabel(S.fixed[p.id], inr))).join(', ')}</span>`;
       bar.appendChild(btn('btn btn-ghost btn-small', 'Clear', () => {
         S.fixed = {};
         save(); renderSplit();
-        toast('Fixed amounts cleared — the bill is split equally again');
+        toast('Fixed amounts cleared, the bill is split equally again');
       }));
     };
     S.people.forEach(p => {
@@ -1013,7 +1013,7 @@ function renderSplit() {
       };
       paint();
       input.addEventListener('change', () => {
-        // "1,000" is 1000; blank clears; negative or unreadable is rejected — the old value stays
+        // "1,000" is 1000; blank clears; negative or unreadable is rejected, the old value stays
         const r = readAmountInput(input.value);
         if (!r.empty && r.value == null) {
           toast('A fixed amount must be a number of ₹0 or more');
@@ -1030,7 +1030,7 @@ function renderSplit() {
     });
     area.appendChild(list);
     drawBar();
-    area.insertAdjacentHTML('beforeend', '<p class="fixed-note">Enter fixed amounts for anyone — the rest of the bill is split equally among the others. Amounts can be ₹0 or more.</p>');
+    area.insertAdjacentHTML('beforeend', '<p class="fixed-note">Enter fixed amounts for anyone, the rest of the bill is split equally among the others. Amounts can be ₹0 or more.</p>');
   }
   renderPreview();
 }
@@ -1049,7 +1049,7 @@ function runSplitCommand(raw) {
   if (!S.people.length || !S.items.length) { toast('Add the bill and people first'); return; }
   const intent = parseSplitCommand(raw, S.people, S.items);
   if (intent.type === 'equal') {
-    S.mode = 'equal'; save(); renderSplit(); toast('Done — split equally');
+    S.mode = 'equal'; save(); renderSplit(); toast('Done, split equally');
   } else if (intent.type === 'assign') {
     S.mode = 'items';
     S.items.forEach(it => { if (intent.itemIds.includes(it.id)) it.assignees = intent.personIds; });
@@ -1062,9 +1062,9 @@ function runSplitCommand(raw) {
     intent.personIds.forEach(id => { S.fixed[id] = intent.amount; });
     save(); renderSplit();
     const pnames = S.people.filter(p => intent.personIds.includes(p.id)).map(p => p.name).join(', ');
-    toast(`${pnames} fixed at ${inr(intent.amount)} — the rest is split equally`);
+    toast(`${pnames} fixed at ${inr(intent.amount)}, the rest is split equally`);
   } else {
-    toast('Didn\'t catch that — try “sab barabar”, “paneer Vidyut”, or “Vidyut 400”');
+    toast('Didn\'t catch that, try “sab barabar”, “paneer Vidyut”, or “Vidyut 400”');
   }
 }
 $('#btnRunCmd').addEventListener('click', () => {
@@ -1091,7 +1091,7 @@ async function showQr(box, link) {
     const url = await lib.toDataURL(link, { margin: 1, width: 200 });
     box.innerHTML = `<img src="${url}" alt="UPI QR" width="200" height="200"/><p>${escapeHtml(link)}</p>`;
     box.hidden = false;
-  } catch { toast('QR needs internet — copy the link instead'); }
+  } catch { toast('QR needs internet, copy the link instead'); }
 }
 
 // ---------- STEP 4 result ----------
@@ -1152,7 +1152,7 @@ function openSaved(id) {
   const unsaved = hasWork && !S.billId && S.billId !== id;
   if (unsaved && pendingOpen !== id) {
     pendingOpen = id;
-    toast('The bill on screen is not saved — tap Open again to replace it');
+    toast('The bill on screen is not saved, tap Open again to replace it');
     return;
   }
   pendingOpen = '';
@@ -1203,29 +1203,29 @@ function btn(cls, text, onClick) {
   return b;
 }
 
-// A share card — shown before anyone has said who paid.
+// A share card, shown before anyone has said who paid.
 function shareCard(c, idx) {
   const card = el('div', { class: 'result-card' });
   card.style.animationDelay = (idx * 0.07) + 's';
   card.innerHTML = `
     <div class="rc-head"><span class="avatar" style="background:${safeColor(c.person.color)}">${escapeHtml(initial(c.person.name))}</span><b>${escapeHtml(c.person.name)}</b></div>
     <div class="rc-amount">${inr(c.amount)} <small>${c.amount === 0 ? '' : 'their share'}</small></div>
-    <div class="rc-break">${c.lines.map(l => escapeHtml(l.label)).join(' · ') || '—'}</div>
+    <div class="rc-break">${c.lines.map(l => escapeHtml(l.label)).join(' · ') || '–'}</div>
     <div class="rc-actions"></div>
     <div class="qr-box" hidden></div>`;
   const acts = card.querySelector('.rc-actions');
   if (c.self) {
     // this card is for the person whose own UPI ID is entered: the money comes to him, so no pay request for him
-    acts.appendChild(el('span', { class: 'hint small' }, `${c.person.name} receives the money — nothing to pay here.`));
+    acts.appendChild(el('span', { class: 'hint small' }, `${c.person.name} receives the money, nothing to pay here.`));
   }
   if (c.upiLink) {
     // a card made out to its own person, with that person's own UPI ID: the request is for the money coming to him
     const pay = el('a', { class: 'btn btn-primary', href: c.upiLink }, 'UPI request');
     acts.appendChild(pay);
     acts.appendChild(btn('btn btn-ghost', 'QR code', () => showQr(card.querySelector('.qr-box'), c.upiLink)));
-    acts.appendChild(btn('btn btn-ghost', 'Copy pay link', async () => { await copyText(c.payUrl); toast('Pay link copied — paste it anywhere'); }));
+    acts.appendChild(btn('btn btn-ghost', 'Copy pay link', async () => { await copyText(c.payUrl); toast('Pay link copied, paste it anywhere'); }));
   } else if (!c.self) {
-    // no UPI ID to pay to yet. This card is for a person who has no UPI ID of his own — or his
+    // no UPI ID to pay to yet. This card is for a person who has no UPI ID of his own, or his
     // own UPI ID is not in the standard shape (it is then never put into a link).
     const ownTyped = c.person.upi != null && String(c.person.upi).trim() !== '';
     acts.appendChild(btn('btn btn-ghost', ownTyped ? `Fix ${c.person.name}'s UPI ID` : `Add ${c.person.name}'s UPI ID below`, () => focusUpi(c.person.name)));
@@ -1237,7 +1237,7 @@ function shareCard(c, idx) {
   return card;
 }
 
-// A settlement transfer — who pays whom, with a pay link to the receiver and, below it, what has
+// A settlement transfer, who pays whom, with a pay link to the receiver and, below it, what has
 // actually been paid back so far. The pay link, the QR and the reminder always carry only what is
 // still owed, so a part payment is never asked for twice.
 function transferRow(t) {
@@ -1254,7 +1254,7 @@ function transferRow(t) {
   if (left && left.upiLink) {
     acts.appendChild(el('a', { class: 'btn btn-primary btn-small', href: left.upiLink }, 'Pay via UPI'));
     acts.appendChild(btn('btn btn-ghost btn-small', 'QR', () => showQr(row.querySelector('.qr-box'), left.upiLink)));
-    acts.appendChild(btn('btn btn-ghost btn-small', 'Copy link', async () => { await copyText(left.payUrl); toast('Pay link copied — paste it anywhere'); }));
+    acts.appendChild(btn('btn btn-ghost btn-small', 'Copy link', async () => { await copyText(left.payUrl); toast('Pay link copied, paste it anywhere'); }));
     // the link is on screen too, so it can be read out or typed without a tap
     row.appendChild(el('code', { class: 'pay-link' }, left.payUrl));
   } else if (st.status !== 'paid') {
@@ -1264,7 +1264,7 @@ function transferRow(t) {
     // the reminder asks for what is left, never for the whole share again
     acts.appendChild(el('a', { class: 'btn btn-ghost btn-small', target: '_blank', rel: 'noopener', href: whatsappUrl(transferMessage(left, S.title)) }, 'Remind'));
   } else {
-    acts.appendChild(el('span', { class: 'hint small' }, 'Paid in full — nothing left to ask for.'));
+    acts.appendChild(el('span', { class: 'hint small' }, 'Paid in full, nothing left to ask for.'));
   }
   item.appendChild(row);
   item.appendChild(paymentBlock(t, st));
@@ -1277,14 +1277,14 @@ function paymentBlock(t, st) {
   const box = el('div', { class: 'pay-track' });
   const head = el('div', { class: 'pay-head' });
   head.appendChild(el('span', { class: 'pay-status ' + st.status }, statusText(st)));
-  if (st.changed) head.appendChild(el('span', { class: 'pay-changed' }, 'the bill changed after this was recorded — recalculated'));
+  if (st.changed) head.appendChild(el('span', { class: 'pay-changed' }, 'the bill changed after this was recorded, recalculated'));
   box.appendChild(head);
 
   if (st.entries.length) {
     const list = el('ul', { class: 'pay-entries' });
     st.entries.forEach(e => {
       const when = dateLabel(e.date);
-      list.appendChild(el('li', { class: 'pay-entry' }, `${when ? when + ' — ' : ''}${inr(e.amount)}`));
+      list.appendChild(el('li', { class: 'pay-entry' }, `${when ? when + ', ' : ''}${inr(e.amount)}`));
     });
     box.appendChild(list);
   }
@@ -1307,13 +1307,13 @@ function paymentBlock(t, st) {
       if (!res.ok) { toast(res.error); return; }
       S.payments = res.payments; save(); renderResult();
       const now = transferStatus(t, S.payments);
-      toast(`${t.from.name} paid ${inr(res.entry.amount)} — ${now.remaining > 0 ? inr(now.remaining) + ' left' : 'paid in full'}`);
+      toast(`${t.from.name} paid ${inr(res.entry.amount)}, ${now.remaining > 0 ? inr(now.remaining) + ' left' : 'paid in full'}`);
     }));
     acts.appendChild(btn('btn btn-small btn-ghost', 'Mark fully paid', () => {
       const res = markFullyPaid(S.payments, t, { date: date.value });
       if (!res.ok) { toast(res.error); return; }
       S.payments = res.payments; save(); renderResult();
-      toast(`${t.from.name} marked as paying the rest — ${inr(res.entry.amount)}`);
+      toast(`${t.from.name} marked as paying the rest, ${inr(res.entry.amount)}`);
     }));
   }
   if (st.entries.length) {
@@ -1321,7 +1321,7 @@ function paymentBlock(t, st) {
       const res = undoPayment(S.payments, t);
       if (!res.ok) { toast(res.error); return; }
       S.payments = res.payments; save(); renderResult();
-      toast(`Undone — ${inr(res.removed.amount)} is owed again`);
+      toast(`Undone, ${inr(res.removed.amount)} is owed again`);
     }));
   }
   box.appendChild(acts);
@@ -1346,7 +1346,7 @@ function focusUpi(name) {
   const inputs = $$('#whoPaid .paid-upi');
   const input = inputs[idx];
   if (input) { input.hidden = false; input.focus(); }
-  toast(`Enter ${name}'s UPI ID under “Who paid?” — it is used for ${name} only`);
+  toast(`Enter ${name}'s UPI ID under “Who paid?”, it is used for ${name} only`);
 }
 
 // What to say about UPI IDs for the current result, or '' when there is nothing to say.
@@ -1359,7 +1359,7 @@ function upiNote(model) {
   return out.join('\n');
 }
 // (b) nobody has said who paid yet: it is not known who receives the money, so nobody is asked to
-// pay a UPI ID — everybody, including whoever paid, is asked to say who paid
+// pay a UPI ID, everybody, including whoever paid, is asked to say who paid
 function askNote(model) {
   const out = [];
   if (model.clashNames.length) out.push(upiClashNote(model.clashNames));
@@ -1379,20 +1379,20 @@ function renderReceiverUpi(model) {
   if (!rows.length) { box.hidden = true; return; }
   box.hidden = false;
   const head = el('p', { class: 'recv-head' }, rows.length === 1
-    ? 'UPI ID needed to receive the money — the pay link and QR are built from it.'
-    : 'UPI IDs needed to receive the money — each pay link and QR is built from the receiver’s own ID.');
+    ? 'UPI ID needed to receive the money, the pay link and QR are built from it.'
+    : 'UPI IDs needed to receive the money, each pay link and QR is built from the receiver’s own ID.');
   box.appendChild(head);
   rows.forEach(r => {
     const row = el('div', { class: 'recv-row' + (r.missing ? ' missing' : '') });
     row.innerHTML = `<span class="recv-who"><span class="avatar" style="background:${safeColor(r.person.color)}">${escapeHtml(initial(r.person.name))}</span>
       <b>${escapeHtml(r.person.name)}</b> <span class="recv-amt">receives ${inr(r.amount)}</span></span>
-      <input class="recv-upi" inputmode="email" autocomplete="off" placeholder="name@bank — required"
+      <input class="recv-upi" inputmode="email" autocomplete="off" placeholder="name@bank, required"
         value="${escapeHtml(r.upi)}" aria-label="UPI ID for ${escapeHtml(r.person.name)}, required to receive money" />
-      <span class="recv-note">${r.missing ? (r.typedInvalid ? 'That does not look like a UPI ID — format: name@bank. No pay link until it is fixed.' : 'Missing — no pay link or QR for this person yet.') : 'Saved — used for this person only.'}</span>`;
+      <span class="recv-note">${r.missing ? (r.typedInvalid ? 'That does not look like a UPI ID, format: name@bank. No pay link until it is fixed.' : 'Missing, no pay link or QR for this person yet.') : 'Saved, used for this person only.'}</span>`;
     const input = row.querySelector('.recv-upi');
     input.addEventListener('change', (e) => {
       const v = e.target.value.trim();
-      if (v && !UPI_RE.test(v)) toast('That UPI ID doesn\'t look right — format: name@bank');
+      if (v && !UPI_RE.test(v)) toast('That UPI ID doesn\'t look right, format: name@bank');
       const person = S.people.find(x => x.id === r.person.id);
       if (person) person.upi = v;
       save(); renderResult();
@@ -1405,7 +1405,7 @@ function renderReceiverUpi(model) {
 function renderResult() {
   $('#upiId').value = S.upi;
   const r = currentSplit();
-  $('#resultTitle').textContent = S.title + ' — ready';
+  $('#resultTitle').textContent = S.title + ', ready';
   const modeLabel = { equal: 'equal split', items: 'by item', fixed: 'fixed amounts' }[S.mode];
   $('#resultMeta').textContent = `Total ${inr(r.total)} · ${S.people.length} ${S.people.length === 1 ? 'person' : 'people'} · ${modeLabel}`;
   const wrap = $('#resultCards');
@@ -1423,7 +1423,7 @@ function renderResult() {
   // counts is each receiver's own, under "Who paid?"
   $('#upiSetup').hidden = model.state.entered;
   const vpaOk = UPI_RE.test(S.upi);
-  if (!model.state.entered && S.upi && !vpaOk) wrap.appendChild(el('p', { class: 'upi-err' }, 'That UPI ID doesn\'t look right — format: name@bank'));
+  if (!model.state.entered && S.upi && !vpaOk) wrap.appendChild(el('p', { class: 'upi-err' }, 'That UPI ID doesn\'t look right, format: name@bank'));
 
   if (model.phase === 'settle') {
     // Payments are entered and add up: only the settlement transfers are shown and shared.
@@ -1433,9 +1433,9 @@ function renderResult() {
     if (model.transfers.length) {
       model.transfers.forEach(t => $('#settleList').appendChild(transferRow(t)));
       const n = model.transfers.length;
-      $('#settleList').appendChild(el('p', { class: 'hint small' }, n === 1 ? 'This one payment clears every balance.' : `These ${n} payments clear every balance — the fewest possible for this bill.`));
+      $('#settleList').appendChild(el('p', { class: 'hint small' }, n === 1 ? 'This one payment clears every balance.' : `These ${n} payments clear every balance, the fewest possible for this bill.`));
     } else {
-      $('#settleList').appendChild(el('p', { class: 'settle-done' }, 'All settled — nobody owes anything.'));
+      $('#settleList').appendChild(el('p', { class: 'settle-done' }, 'All settled, nobody owes anything.'));
     }
     renderPayTotals(model.transfers, model);
     const extra = upiNote(model);
@@ -1444,7 +1444,7 @@ function renderResult() {
     renderReceiverUpi(null);
     $('#payTotals').hidden = true;
     $('#payNote').hidden = true;
-    // Before anyone has said who paid — or while the amounts paid do not add up —
+    // Before anyone has said who paid, or while the amounts paid do not add up –
     // each share is listed. Nobody is asked to pay any UPI ID here: a card only carries a link
     // made out to the card holder himself, with his own UPI ID.
     if (model.phase === 'blocked') {
@@ -1460,7 +1460,7 @@ function renderResult() {
         acts.innerHTML = '';
         acts.appendChild(el('span', { class: 'hint small' }, 'Payments are on hold until the amounts paid add up to the bill total.'));
       } else {
-        // nobody has said who paid: a card is never sent to anybody as a request to pay — the
+        // nobody has said who paid: a card is never sent to anybody as a request to pay, the
         // full summary below (it asks "Who paid?") is what gets shared. The one link that stays
         // is the UPI request made out to the card holder himself, with his own UPI ID: it is for
         // whoever owes him, once it is known who paid.
@@ -1468,10 +1468,10 @@ function renderResult() {
         acts.querySelectorAll('button').forEach(b => b.remove());
         const who = (model.receiverNames || []).join(' and ');
         acts.appendChild(el('span', { class: 'hint small' }, c.self
-          ? 'This request is made out to you, with your own UPI ID — nothing to pay on this card.'
+          ? 'This request is made out to you, with your own UPI ID, nothing to pay on this card.'
           : who
-            ? `Or say who paid under “Who paid?” below — the money goes to ${who}.`
-            : 'Nobody has said who paid yet — nobody is asked to pay.'));
+            ? `Or say who paid under “Who paid?” below, the money goes to ${who}.`
+            : 'Nobody has said who paid yet, nobody is asked to pay.'));
       }
       wrap.appendChild(card);
     });
@@ -1509,7 +1509,7 @@ function renderResult() {
     warnLine.hidden = false;
     shareBtn.textContent = 'Share anyway';
     copyBtn.textContent = 'Copy anyway';
-    toast('A pay link is missing — check the UPI IDs before sharing');
+    toast('A pay link is missing, check the UPI IDs before sharing');
     return true;
   };
   shareBtn.addEventListener('click', (e) => { if (armWarning()) e.preventDefault(); });
@@ -1524,7 +1524,7 @@ function renderResult() {
   all.appendChild(warnLine);
   wrap.appendChild(all);
 
-  // who paid (always available — it is how the result moves from shares to settlement)
+  // who paid (always available, it is how the result moves from shares to settlement)
   $('#settleWrap').hidden = false;
   renderWhoPaid(r);
 }
@@ -1542,7 +1542,7 @@ function renderWhoPaid(r) {
     if (S.people.length < 2) {
       const more = document.createElement('p');
       more.className = 'hint small paid-more';
-      more.textContent = 'This bill has one person — there is nobody to settle up with.';
+      more.textContent = 'This bill has one person, there is nobody to settle up with.';
       box.appendChild(more);
       return;
     }
@@ -1550,7 +1550,7 @@ function renderWhoPaid(r) {
     (receivers.length ? receivers : S.people).forEach(p => box.appendChild(paidRow(p, r, paying)));
     return;
   }
-  // somebody has said what they paid: every person has a row — what they paid, and the UPI ID
+  // somebody has said what they paid: every person has a row, what they paid, and the UPI ID
   // for money that has to come to them
   r.shares.forEach(s => box.appendChild(paidRow(s.person, r, paying)));
 }
@@ -1562,7 +1562,7 @@ function paidRow(p, r, paying) {
   const upiBox = `<input class="paid-upi" placeholder="UPI ID to receive money" value="${escapeHtml(p.upi || '')}" aria-label="UPI ID of ${escapeHtml(p.name)}" autocomplete="off" />`;
   // before anybody has said who paid, an own UPI ID is only asked of whoever receives the money.
   // Once the amounts are in, this row keeps the box it had, and the receiver block above asks
-  // every receiver for the ID it needs — both write the same person's UPI ID.
+  // every receiver for the ID it needs, both write the same person's UPI ID.
   const askUpi = paying || (r.receivers || []).some(x => x.id === p.id);
   row.innerHTML = `
     <span class="paid-who"><span class="avatar" style="background:${safeColor(p.color)}">${escapeHtml(initial(p.name))}</span><span class="paid-name">${escapeHtml(p.name)}</span></span>
@@ -1574,7 +1574,7 @@ function paidRow(p, r, paying) {
     </span>`;
   const amt = row.querySelector('.paid-amt');
   amt.addEventListener('change', e => {
-    // "1,000" is 1000; blank clears; negative or unreadable is rejected — the old value stays
+    // "1,000" is 1000; blank clears; negative or unreadable is rejected, the old value stays
     const v = readAmountInput(e.target.value);
     if (!v.empty && v.value == null) {
       toast('An amount paid must be a number of ₹0 or more');
@@ -1594,14 +1594,14 @@ function paidRow(p, r, paying) {
     toast(`${p.name} paid the full bill`);
   });
   row.querySelector('.paid-upi')?.addEventListener('change', e => {
-    // an own UPI ID is the UPI ID of whoever receives the money — it is only ever used for this person
+    // an own UPI ID is the UPI ID of whoever receives the money, it is only ever used for this person
     const v = e.target.value.trim();
     if (v && !anyPaid() && !(r.receivers || []).some(x => x.id === p.id)) {
-      toast('First enter who paid — an own UPI ID belongs to whoever receives the money');
+      toast('First enter who paid, an own UPI ID belongs to whoever receives the money');
       e.target.value = p.upi || '';
       return;
     }
-    if (v && !UPI_RE.test(v)) toast('That UPI ID doesn\'t look right — format: name@bank');
+    if (v && !UPI_RE.test(v)) toast('That UPI ID doesn\'t look right, format: name@bank');
     p.upi = v;
     save(); renderResult();
   });

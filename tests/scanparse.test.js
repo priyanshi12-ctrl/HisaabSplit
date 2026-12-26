@@ -67,7 +67,7 @@ test('scan: lines without a name are dropped, and a line with no amount is kept 
   assert.equal(r.ok, true);
   assert.equal(r.items.length, 1);
   assert.equal(r.items[0].name, 'Maggi');
-  assert.equal(r.items[0].lineTotal, null, 'no amount read — the review asks for it');
+  assert.equal(r.items[0].lineTotal, null, 'no amount read, the review asks for it');
   assert.match(r.problems.join(' '), /3 lines could not be used/);
   assert.equal(r.dropped, 3);
 });

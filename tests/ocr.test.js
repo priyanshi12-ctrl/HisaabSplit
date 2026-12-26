@@ -103,7 +103,7 @@ test('pick: an empty pair never throws and never invents text', () => {
 
 test('crop: the size the crop is computed against is the size at load time, never 0×0', () => {
   // "Read the selection" used to run after the preview had been cleared, so the photo's size was
-  // 0×0 by then and the crop rectangle came out empty — an empty canvas went to Tesseract and the
+  // 0×0 by then and the crop rectangle came out empty, an empty canvas went to Tesseract and the
   // app blamed the internet. The size is now noted when the photo loads, and this is the guard.
   const loaded = { width: 364, height: 260, naturalWidth: 1400, naturalHeight: 1000 };
   const rect = cropRect({ x: 20, y: 40, w: 320, h: 160 }, loaded);
@@ -123,7 +123,7 @@ test('crop: the progress Tesseract reports is an event, not a number', () => {
   // the logger receives { status, progress }; reading it as a number printed "Reading the bill… NaN%"
   assert.equal(progressValue({ status: 'recognizing text', progress: 0.42 }), 0.42);
   assert.equal(progressValue(0.7), 0.7);
-  assert.equal(progressValue({ status: 'loading tesseract core' }), null, 'no progress yet — show nothing');
+  assert.equal(progressValue({ status: 'loading tesseract core' }), null, 'no progress yet, show nothing');
   assert.equal(progressValue(undefined), null);
   assert.equal(progressValue(NaN), null);
   assert.equal(progressValue(5), 1, 'clamped');
@@ -132,7 +132,7 @@ test('crop: the progress Tesseract reports is an event, not a number', () => {
 
 
 // The local OCR assets (public/ocr/) are gitignored, so a deployment that does not ship them used to
-// answer 404 to the probe that looks for them — a red line in the console of every scan, on every
+// answer 404 to the probe that looks for them, a red line in the console of every scan, on every
 // phone, for a feature the deployment never had. The probe is now opt-in.
 test('ocr: the local OCR files are only probed when the build ships them', () => {
   assert.equal(localOcrEnabled({}), false, 'a plain production build downloads from the CDN and probes nothing');

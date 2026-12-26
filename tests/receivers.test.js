@@ -155,7 +155,7 @@ test('review: quantity multiplies the line, and a bad qty counts as one', () => 
 // ---- fixed mode labels ----
 test('fixed: the label says the amount, and says nothing when there is none', () => {
   assert.equal(fixedLabel(500, n => '₹' + n), 'fixed ₹500');
-  assert.equal(fixedLabel(0, n => '₹' + n), 'fixed ₹0', '₹0 is a real choice — this person pays nothing');
+  assert.equal(fixedLabel(0, n => '₹' + n), 'fixed ₹0', '₹0 is a real choice, this person pays nothing');
   assert.equal(fixedLabel(null), '');
   assert.equal(fixedLabel(''), '');
   assert.equal(fixedLabel(undefined), '');

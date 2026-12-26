@@ -1,8 +1,8 @@
-// BillBarabar — repayments against a settlement.
+// BillBarabar, repayments against a settlement.
 //
 // "Who paid the bill?" says who paid the restaurant. This is the other direction: what each
 // person has actually sent the person they owe, in part or in full, and when. The two are
-// deliberately kept apart — a bill can be fully paid by one person and still have every
+// deliberately kept apart, a bill can be fully paid by one person and still have every
 // repayment outstanding.
 //
 // A payment is a promise the person using the app typed in by hand. Nothing here checks that
@@ -27,19 +27,19 @@ function newPaymentId() {
   return 'pay' + Date.now().toString(36) + '-' + payCounter.toString(36) + '-' + Math.random().toString(36).slice(2, 6);
 }
 
-/** todayISO() — today as yyyy-mm-dd in the device's own time zone (the date box's format). */
+/** todayISO(), today as yyyy-mm-dd in the device's own time zone (the date box's format). */
 export function todayISO(now = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
 
-/** paymentKey(fromId, toId) — how one transfer's payments are filed. */
+/** paymentKey(fromId, toId), how one transfer's payments are filed. */
 export function paymentKey(fromId, toId) {
   return `${fromId}${PAY_KEY_SEP}${toId}`;
 }
 
 /**
- * normalizePayments(src, mapId) — a payments map made safe to use.
+ * normalizePayments(src, mapId), a payments map made safe to use.
  * Keys are moved through mapId (the id repair done when a bill is loaded), entries with an
  * amount that is not more than zero are dropped, and nothing is invented.
  */
@@ -69,19 +69,19 @@ export function normalizePayments(src, mapId = (id) => id) {
   return out;
 }
 
-/** entriesFor(payments, key) — the recorded payments of one transfer, oldest first. */
+/** entriesFor(payments, key), the recorded payments of one transfer, oldest first. */
 export function entriesFor(payments, key) {
   const list = payments && Array.isArray(payments[key]) ? payments[key] : [];
   return list.filter(e => isPlainObject(e) && round2(e.amount) > 0);
 }
 
-/** paidTotal(payments, key) — how much of one transfer has been marked as paid. */
+/** paidTotal(payments, key), how much of one transfer has been marked as paid. */
 export function paidTotal(payments, key) {
   return round2(entriesFor(payments, key).reduce((a, e) => a + round2(e.amount), 0));
 }
 
 /**
- * transferStatus(transfer, payments) — paid, remaining and where one transfer stands.
+ * transferStatus(transfer, payments), paid, remaining and where one transfer stands.
  * Returns { key, owed, paid, remaining, status, entries, overpaidBy, changed }:
  *   status    'pending' | 'partial' | 'paid'
  *   overpaidBy how much more than the bill has been marked (never negative)
@@ -108,13 +108,13 @@ function readPaymentAmount(raw) {
 }
 
 /**
- * addPayment(payments, transfer, { amount, date, id }) — one payment against one transfer.
+ * addPayment(payments, transfer, { amount, date, id }), one payment against one transfer.
  * Zero, a negative amount, something that is not a number, and anything above what is still
  * owed are all refused with a sentence saying why. Returns { ok, payments, entry, error }.
  */
 export function addPayment(payments, transfer, { amount, date, id } = {}) {
   const st = transferStatus(transfer, payments);
-  if (st.status === PAID) return { ok: false, error: 'This one is fully paid already — nothing left to mark.', payments };
+  if (st.status === PAID) return { ok: false, error: 'This one is fully paid already, nothing left to mark.', payments };
   const typed = readPaymentAmount(amount);
   if (typed == null) return { ok: false, error: 'Enter the amount that was paid, in rupees.', payments };
   if (typed <= 0) return { ok: false, error: 'A payment has to be more than ₹0.', payments };
@@ -127,7 +127,7 @@ export function addPayment(payments, transfer, { amount, date, id } = {}) {
   return { ok: true, payments: next, entry };
 }
 
-/** undoPayment(payments, transfer) — take back the most recent payment of one transfer. */
+/** undoPayment(payments, transfer), take back the most recent payment of one transfer. */
 export function undoPayment(payments, transfer) {
   const st = transferStatus(transfer, payments);
   if (!st.entries.length) return { ok: false, error: 'There is no payment recorded here to undo.', payments };
@@ -139,7 +139,7 @@ export function undoPayment(payments, transfer) {
   return { ok: true, payments: next, removed };
 }
 
-/** markFullyPaid(payments, transfer, { date, id }) — mark whatever is left as paid, in one go. */
+/** markFullyPaid(payments, transfer, { date, id }), mark whatever is left as paid, in one go. */
 export function markFullyPaid(payments, transfer, { date, id } = {}) {
   const st = transferStatus(transfer, payments);
   if (st.status === PAID) return { ok: false, error: 'This one is fully paid already.', payments };
@@ -147,7 +147,7 @@ export function markFullyPaid(payments, transfer, { date, id } = {}) {
 }
 
 /**
- * billTotals(transfers, payments) — the whole settlement in one line of numbers.
+ * billTotals(transfers, payments), the whole settlement in one line of numbers.
  * Returns { owed, paid, remaining, counts: { pending, partial, paid }, allPaid, anyPaid }.
  */
 export function billTotals(transfers = [], payments = {}) {
@@ -181,7 +181,7 @@ function originOf(url) {
 }
 
 /**
- * withRemaining(transfer, payments) — the same transfer carrying only what is still owed, with
+ * withRemaining(transfer, payments), the same transfer carrying only what is still owed, with
  * its UPI link, pay page link and QR rebuilt for that remaining amount. Returns null once
  * nothing is left to pay, so a fully paid transfer never produces a request for money.
  */
@@ -200,7 +200,7 @@ export function withRemaining(transfer, payments) {
 }
 
 /**
- * applyRemaining(model, payments) — the model a message is built from once payments are known:
+ * applyRemaining(model, payments), the model a message is built from once payments are known:
  * every transfer carries only its remaining amount, and a bill with nothing left to pay says so.
  */
 export function applyRemaining(model, payments) {
@@ -218,7 +218,7 @@ export function applyRemaining(model, payments) {
   };
 }
 
-/** dropPersonPayments(payments, personId) — the map without anything involving a removed person. */
+/** dropPersonPayments(payments, personId), the map without anything involving a removed person. */
 export function dropPersonPayments(payments, personId) {
   const out = {};
   if (!isPlainObject(payments)) return out;
@@ -232,31 +232,31 @@ export function dropPersonPayments(payments, personId) {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** dateLabel(iso) — a payment date as it is read on screen: "12 Dec 2026". */
+/** dateLabel(iso), a payment date as it is read on screen: "12 Dec 2026". */
 export function dateLabel(iso) {
   if (!isIsoDate(iso)) return '';
   const [y, m, d] = iso.split('-').map(Number);
   return `${d} ${MONTHS[m - 1] || ''} ${y}`.replace(/\s+/g, ' ').trim();
 }
 
-/** paymentsChangedWarning(transfers, payments) — said when the bill was edited after payments. */
+/** paymentsChangedWarning(transfers, payments), said when the bill was edited after payments. */
 export function paymentsChangedWarning(transfers = [], payments = {}) {
   const changed = (transfers || []).some(t => transferStatus(t, payments).changed);
   if (!changed) return '';
-  return 'The bill was edited after these payments were recorded. Everything is recalculated from the new amounts — check the payments below before sharing.';
+  return 'The bill was edited after these payments were recorded. Everything is recalculated from the new amounts, check the payments below before sharing.';
 }
 
 // stated wherever payments can be recorded: by hand, unverified, and only in this browser
-export const PAY_NOTE = 'Payments are marked by hand here — no bank or UPI app confirms them. They are saved only on this device.';
+export const PAY_NOTE = 'Payments are marked by hand here, no bank or UPI app confirms them. They are saved only on this device.';
 
-/** statusText(st) — the words next to one transfer. */
+/** statusText(st), the words next to one transfer. */
 export function statusText(st) {
-  if (st.status === PAID) return st.overpaidBy > 0 ? `paid in full — ${inr(st.overpaidBy)} over the bill` : 'paid in full';
-  if (st.status === PARTIAL) return `${inr(st.paid)} paid of ${inr(st.owed)} — ${inr(st.remaining)} left`;
+  if (st.status === PAID) return st.overpaidBy > 0 ? `paid in full, ${inr(st.overpaidBy)} over the bill` : 'paid in full';
+  if (st.status === PARTIAL) return `${inr(st.paid)} paid of ${inr(st.owed)}, ${inr(st.remaining)} left`;
   return `${inr(st.remaining)} to go`;
 }
 
-/** totalsText(totals) — the whole settlement in one sentence. */
+/** totalsText(totals), the whole settlement in one sentence. */
 export function totalsText(totals) {
   const parts = [];
   if (totals.counts.paid) parts.push(`${totals.counts.paid} paid`);
@@ -266,6 +266,6 @@ export function totalsText(totals) {
     ? `${inr(totals.paid)} of ${inr(totals.owed)} settled`
     : 'Nothing to settle';
   return totals.allPaid
-    ? `${head} — everything is settled.`
+    ? `${head}, everything is settled.`
     : `${head} · ${inr(totals.remaining)} left · ${parts.join(', ')}`;
 }

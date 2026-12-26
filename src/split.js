@@ -1,6 +1,6 @@
-// BillBarabar — split computation and settlement. Pure functions, tested in tests/.
+// BillBarabar, split computation and settlement. Pure functions, tested in tests/.
 // All money maths is done in integer paise, so per-person shares always add up
-// to the exact bill total — including shared items, taxes, service charge and rounding.
+// to the exact bill total, including shared items, taxes, service charge and rounding.
 
 import { parseNonNegative } from './amount.js';
 
@@ -47,8 +47,8 @@ export function effectiveTotalPaise(items, extras = [], billTotal = null) {
  * computeSplit({ items, extras, people, mode, fixed, billTotal })
  * mode: 'equal' | 'items' | 'fixed'
  * items[].assignees: array of person ids (empty/undefined => everyone shares it)
- * fixed: { [personId]: amount } — fixed amounts; the remainder is split equally among the rest.
- * billTotal: printed bill total if known — shares are reconciled to it exactly.
+ * fixed: { [personId]: amount }, fixed amounts; the remainder is split equally among the rest.
+ * billTotal: printed bill total if known, shares are reconciled to it exactly.
  * Returns { shares: [{person, amount, lines:[{label, amount}]}], total, error? }
  * Guarantee (checked by tests): without error, sum of shares === total, to the paisa.
  */
@@ -67,7 +67,7 @@ export function computeSplit({ items, extras = [], people, mode, fixed = {}, bil
     });
   } else if (mode === 'items') {
     // each item is shared by its assignees (or everyone); taxes/charges and any
-    // bill-total adjustment are shared by everyone — paise-exact.
+    // bill-total adjustment are shared by everyone, paise-exact.
     const rows = [
       ...items.map(it => ({ label: `${it.name}${it.qty > 1 ? ' × ' + it.qty : ''}`, paise: toPaise(itemTotal(it)), assignees: it.assignees })),
       ...extras.map(e => ({ label: e.label || 'Charge', paise: toPaise(e.amount || 0), assignees: null })),
@@ -96,7 +96,7 @@ export function computeSplit({ items, extras = [], people, mode, fixed = {}, bil
     if (fixedSum > totalPaise) return { shares: [], total, error: `Fixed amounts total ${inr(toRupees(fixedSum))}, which is more than the bill of ${inr(total)}` };
     const rest = people.filter(p => !isFixed(p));
     const remaining = totalPaise - fixedSum;
-    if (!rest.length && remaining !== 0) return { shares: [], total, error: `Everyone has a fixed amount, but they add up to ${inr(toRupees(fixedSum))} instead of ${inr(total)} — change one amount, or clear one field to split the rest` };
+    if (!rest.length && remaining !== 0) return { shares: [], total, error: `Everyone has a fixed amount, but they add up to ${inr(toRupees(fixedSum))} instead of ${inr(total)}, change one amount, or clear one field to split the rest` };
     const per = rest.length ? splitPaise(remaining, rest.map(p => p.id)) : {};
     people.forEach(p => {
       const fx = isFixed(p);
@@ -126,7 +126,7 @@ export function computeSplit({ items, extras = [], people, mode, fixed = {}, bil
 // ---------- who owes whom ----------
 
 /**
- * computeBalances(shares, paid) — paid: { [personId]: rupees already paid }.
+ * computeBalances(shares, paid), paid: { [personId]: rupees already paid }.
  * Returns [{ person, share, paid, net }] where net = paid − share (+ = should receive).
  */
 export function computeBalances(shares, paid = {}) {
@@ -140,9 +140,9 @@ export function computeBalances(shares, paid = {}) {
 }
 
 /**
- * settle(balances) — returns [{ from, to, amount }]: who pays whom.
+ * settle(balances), returns [{ from, to, amount }]: who pays whom.
  * Greedy largest-debtor → largest-creditor matching, paise-exact. This clears
- * every balance in at most (people − 1) payments — the fewest you can guarantee.
+ * every balance in at most (people − 1) payments, the fewest you can guarantee.
  */
 export function settle(balances) {
   const debtors = [], creditors = [];

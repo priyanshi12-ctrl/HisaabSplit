@@ -1,4 +1,4 @@
-// BillBarabar — the few DOM helpers the UI and its tests share.
+// BillBarabar, the few DOM helpers the UI and its tests share.
 
 // The first letter of a name, for the round avatar next to it.
 export function initial(name) {

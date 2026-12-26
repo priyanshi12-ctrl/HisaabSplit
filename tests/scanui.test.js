@@ -99,7 +99,7 @@ test('scan ui: every line of the review can be edited, and the mismatch follows'
   first.price.value = '540';
   app.fire(first.price, 'change');
   assert.equal(app.saved().items[0].price, 270, '₹540 over 2 pieces');
-  assert.match(app.text(app.$('#ocrReview .ocr-msg')), /₹819 — matches the bill total|matches the bill total of ₹819/);
+  assert.match(app.text(app.$('#ocrReview .ocr-msg')), /₹819, matches the bill total|matches the bill total of ₹819/);
 
   // the quantity: 2 becomes 1, so the same unit price is one piece
   const again = rowInputs(app, 0);
@@ -261,7 +261,7 @@ test('scan ui: a failed AI reading says why, and Try AI again re-reads the same 
   const calls = answerWith(app, () => {
     attempt += 1;
     return attempt === 1
-      ? { ok: false, status: 429, body: { ok: false, error: 'Too many scans — try again in a minute.' } }
+      ? { ok: false, status: 429, body: { ok: false, error: 'Too many scans, try again in a minute.' } }
       : { ok: true, status: 200, body: { ok: true, source: 'ai', items: [{ name: 'Surf N Turf', qty: 1, lineTotal: 360 }], charges: [], billTotal: 360 } };
   });
   app.window.__hsPhoto.setDeviceReader(async () => 'PH: 080 41440067\nTIN 28081176093');

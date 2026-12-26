@@ -49,7 +49,7 @@ test('bills: saving keeps one entry, and saving the same bill again updates it i
   assert.equal(second.book.bills[1].name, 'Chai run 2');
 });
 
-test('bills: the copy is a snapshot — later edits to the bill do not change what was saved', () => {
+test('bills: the copy is a snapshot, later edits to the bill do not change what was saved', () => {
   const live = bill('Chai', 225);
   let book = saveBill(emptyBook(), { name: 'Chai', bill: live }).book;
   live.title = 'changed later';

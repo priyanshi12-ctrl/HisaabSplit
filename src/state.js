@@ -1,4 +1,4 @@
-// BillBarabar — saved bill state: shape, loading from localStorage, saving.
+// BillBarabar, saved bill state: shape, loading from localStorage, saving.
 // Pure except for the storage object passed in, so it is tested without a browser.
 
 import { makeId, repairIds } from './ids.js';
@@ -7,7 +7,7 @@ import { UPI_RE } from './upi.js';
 import { normalizePayments } from './payments.js';
 
 // Bump when the saved shape changes in a way old bills cannot survive.
-// v:3 — ids are unique per page load (older versions restarted the counter on
+// v:3, ids are unique per page load (older versions restarted the counter on
 // every reload and could save the same id twice) and fixed / paid amounts are
 // always non-negative numbers or blank. Older saved bills are discarded.
 // Payments and the saved-bill id were added without changing the version: a bill saved
@@ -19,7 +19,7 @@ export function emptyState() {
   return {
     v: STATE_V, title: 'Bill', items: [], extras: [], billTotal: null, people: [],
     mode: 'equal', fixed: {}, paid: {}, upi: '', step: 1,
-    // repayments against the settlement, kept apart from `paid` (who paid the bill) —
+    // repayments against the settlement, kept apart from `paid` (who paid the bill) –
     // see payments.js. Keyed "fromPersonId>toPersonId".
     payments: {},
     // the entry in the saved-bill book this bill came from, so saving it again updates it
@@ -54,7 +54,7 @@ export function readAmountInput(raw) {
 }
 
 /**
- * normalizeState(saved, newId) — a saved bill made safe to use: defaults for anything
+ * normalizeState(saved, newId), a saved bill made safe to use: defaults for anything
  * missing, ids repaired (see repairIds), prices / paid / fixed amounts that are negative
  * or invalid dropped, unknown modes and steps corrected. Returns a new state object.
  */
@@ -133,7 +133,7 @@ export function parseDiscountAmount(v) {
 }
 
 /**
- * loadState(raw) — what to show for a value read from storage.
+ * loadState(raw), what to show for a value read from storage.
  *   raw: the stored string, or null when nothing was saved.
  * Only a bill saved by the current version is used, and it is normalized first.
  * Anything older is discarded (older bills used a broken price model and reused ids);
