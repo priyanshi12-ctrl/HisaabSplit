@@ -1038,6 +1038,9 @@ function openSaved(id) {
   renderItems();
   renderPeople();
   setStep([1, 2, 3, 4].includes(S.step) ? S.step : 4);
+  // the list of saved bills sits below the app, and billFromSaved() carries its own step with it,
+  // so an open can leave the step unchanged and scroll nothing.
+  scrollToApp();
   toast(`Opened “${entry.name}”`);
 }
 
@@ -1526,6 +1529,10 @@ function startNewBill() {
   $('#pasteBox').hidden = true;
   $('#ocrReview').hidden = true;
   lastScan = null;
+  // emptyState() has already put the step back to 1, so setStep() cannot see a change and does not
+  // scroll on its own: clearing a bill from the bottom of the summary left the person down in the
+  // "See it without a bill" samples instead of at the empty bill they just asked for.
+  scrollToApp();
   toast('New bill ready');
 }
 $('#btnNew').addEventListener('click', startNewBill);
