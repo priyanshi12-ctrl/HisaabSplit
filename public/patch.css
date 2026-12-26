@@ -136,7 +136,11 @@ body [hidden] { display: none !important; }
 
 /* voice table: the header row's second label was light-on-brass, and the quoted
    examples already carry their own quotation marks, so the decorative ones doubled up */
-body .vhead span, body .vhead span:last-child { color: #0b0c08; }
+/* styles.css .vrow span:first-child (0,2,1) beat body .vhead span (0,1,2), so the
+   voice-table header kept its near-white ink on the brass band: 1.7:1 contrast. */
+body .vrow.vhead span,
+body .vrow.vhead span:first-child,
+body .vrow.vhead span:last-child { color: #0b0c08; }
 body .vrow span:first-child:before, body .vrow span:first-child:after { content: none; }
 
 /* a block must never stay invisible because the observer was skipped past it: dragging the

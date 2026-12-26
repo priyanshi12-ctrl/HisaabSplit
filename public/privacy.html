@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Privacy — HisaabSplit</title>
+<meta name="description" content="What HisaabSplit stores, what it sends, and what it never does. No account, no analytics, no server copy of your bill." />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<meta name="theme-color" content="#e7b72e" />
+<style>
+  :root {
+    --paper: #0b0c08; --card: #15160e; --ink: #f1efe4; --soft: #b9b5a1; --faint: #8a8672;
+    --brass: #e7b72e; --line: #2a2b1e;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --paper: #f7f5ea; --card: #fffdf5; --ink: #191b12; --soft: #4f5238; --faint: #5c5e48; --line: #ded9c2; --brass-text: #7a6000; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 16px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    padding: 0 20px 72px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  header.top { display: flex; align-items: center; gap: 12px; padding: 26px 0 18px; border-bottom: 1px solid var(--line); }
+  .mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--brass); color: #0b0c08; font-weight: 800; font-size: 20px; }
+  .name { font-size: 1.2rem; font-weight: 800; letter-spacing: -.02em; }
+  .name b { color: var(--brass-text, var(--brass)); font-weight: 800; }
+  h1 { font-size: clamp(1.8rem, 5vw, 2.5rem); letter-spacing: -.03em; line-height: 1.1; margin: 34px 0 8px; }
+  .lede { color: var(--soft); margin: 0 0 28px; font-size: 1.06rem; }
+  h2 { font-size: 1.12rem; letter-spacing: -.01em; margin: 34px 0 10px; }
+  p, li { color: var(--soft); }
+  ul { padding-left: 20px; }
+  li { margin: 7px 0; }
+  li b, p b { color: var(--ink); font-weight: 650; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin: 18px 0; }
+  .card p:first-child { margin-top: 0; }
+  .card p:last-child { margin-bottom: 0; }
+  code { background: rgba(231,183,46,.13); color: var(--ink); padding: 1px 6px; border-radius: 6px; font-size: .92em; }
+  a { color: var(--brass-text, var(--brass)); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  footer { margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--faint); font-size: .9rem; }
+  .back { display: inline-block; margin-top: 8px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="mark">₹</div>
+    <div class="name">Hisaab<b>Split</b></div>
+  </header>
+
+  <main>
+  <h1>Privacy</h1>
+  <p class="lede">Short version: no account, no analytics, no copy of your bill on our server. The only thing that ever leaves your device is a photo, and only when AI scanning is on.</p>
+
+  <h2>What stays on your device</h2>
+  <ul>
+    <li><b>The bill you are splitting</b> — items, people, shares, charges — in this browser's localStorage under <code>hisaabsplit</code>.</li>
+    <li><b>Your saved bills</b> under <code>hisaabsplit_bills</code>, and <b>whether each repayment is marked paid</b>.</li>
+    <li><b>Your light/dark choice</b> under <code>hs-theme</code> and <b>the AI scanning switch</b> under <code>hs-scan-ai</code>.</li>
+  </ul>
+  <p>None of this is sent anywhere. There is no HisaabSplit account, no database and no sync — which is also why a friend cannot open your bill on their own phone. Clearing site data deletes all of it, permanently.</p>
+
+  <h2>What leaves your device</h2>
+  <div class="card">
+    <p><b>A bill photo, when AI scanning is on.</b> It is sent to HisaabSplit's own serverless function, which forwards it to a vision model (Google Gemini) to be read. Only the photo is sent: no names, no people, no amounts you typed, nothing from a saved bill.</p>
+    <p>HisaabSplit does not store the photo and has no bucket or database to store it in. The API key lives on the server, never in the browser.</p>
+  </div>
+  <p><b>One honest caveat:</b> the model runs on a free tier, and free-tier providers may use submitted content to improve their services. If that matters for a particular bill, switch AI scanning off before you scan.</p>
+  <p><b>Voice input</b> uses the browser's own speech recognition (Web Speech API). On most browsers that speech is processed by the browser vendor's online service under their terms, not by HisaabSplit. Typing and photo text never go through it.</p>
+  <p><b>If AI scanning is off</b>, the photo is read with Tesseract on your device. The image never leaves the page. Library files for that on-device reader and for QR codes are fetched from a public CDN on first use.</p>
+
+  <h2>What we do not do</h2>
+  <ul>
+    <li>No sign-up, no login, no passwords, no email.</li>
+    <li>No analytics, no tracking pixels, no advertising, no third-party cookies.</li>
+    <li>No selling or sharing of anything, because nothing is collected to sell.</li>
+    <li>No UPI details, PINs or bank credentials are ever asked for. HisaabSplit only builds <code>upi://</code> links; the payment happens in your own UPI app.</li>
+  </ul>
+
+  <h2>Your controls</h2>
+  <ul>
+    <li><b>Keep photos on-device:</b> turn AI scanning off in the scanner.</li>
+    <li><b>Delete a saved bill:</b> open Saved bills and remove it.</li>
+    <li><b>Delete everything:</b> clear this site's data in your browser settings, or use a private window.</li>
+  </ul>
+
+  </main>
+
+  <footer>
+    <p>Last updated 26 December 2026. Questions about this page: open an issue on the GitHub repository.</p>
+    <a class="back" href="/">← Back to HisaabSplit</a>
+  </footer>
+
+</div>
+</body>
+</html>
