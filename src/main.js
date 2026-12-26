@@ -141,10 +141,25 @@ function scrollToApp() {
   if (!card || typeof window.scrollTo !== 'function') return;
   const nav = document.querySelector('.nav');
   const navH = nav && nav.getBoundingClientRect ? nav.getBoundingClientRect().height || 0 : 0;
-  const here = window.scrollY || window.pageYOffset || 0;
-  const top = card.getBoundingClientRect ? card.getBoundingClientRect().top : 0;
-  const y = Math.max(0, Math.round(here + top - navH - 10));
+  const want = () => {
+    const here = window.scrollY || window.pageYOffset || 0;
+    const top = card.getBoundingClientRect ? card.getBoundingClientRect().top : 0;
+    return Math.max(0, Math.round(here + top - navH - 10));
+  };
+  const y = want();
   try { window.scrollTo({ top: y, behavior: 'smooth' }); } catch { window.scrollTo(0, y); }
+  // A smooth scroll is dropped when the page grows or shrinks underneath it: clearing a bill swaps a
+  // long summary for a short empty panel and the animation stopped ~180 px short, which is enough to
+  // leave the samples showing instead of the bill. Once it has had its moment, check where the card
+  // actually ended up and, only if it is off, put it there without an animation.
+  if (typeof setTimeout !== 'function') return;
+  setTimeout(() => {
+    if (!card.isConnected || !card.getBoundingClientRect) return;
+    const top = card.getBoundingClientRect().top;
+    if (Math.abs(top - (navH + 10)) <= 24) return;
+    const fix = want();
+    try { window.scrollTo({ top: fix, behavior: 'auto' }); } catch { window.scrollTo(0, fix); }
+  }, 500);
 }
 $$('.ws-step').forEach(b => b.addEventListener('click', () => setStep(+b.dataset.step)));
 $$('[data-goto]').forEach(b => b.addEventListener('click', () => setStep(+b.dataset.goto)));
