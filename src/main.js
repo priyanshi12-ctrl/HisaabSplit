@@ -552,15 +552,25 @@ $('#cropRead').addEventListener('click', () => {
 // only way to get a bill in.
 async function runOcr(file, sel, size) {
   const st = $('#ocrStatus');
+  const sk = $('#scanSkeleton');
+
+  // The status line and the skeleton go up and down together: while a photo is being read the
+  // card should look like a bill being read, not like a stalled page.
+  function reading(on, message) {
+    st.hidden = !on;
+    if (sk) sk.hidden = !on;
+    if (on && message) st.textContent = message;
+  }
+
   const cropped = await cropForPhoto(file, sel, size);
   lastPhoto = cropped;
   lastAiFail = null;
 
   if (aiScanOn(window.localStorage)) {
-    st.hidden = false; st.textContent = 'Scanning the bill…';
+    reading(true, 'Scanning the bill…');
     const ai = await scanWithAI(cropped);
     if (ai.ok) {
-      st.hidden = true;
+      reading(false);
       applyScan(ai.review, 'ai');
       return;
     }
@@ -572,10 +582,10 @@ async function runOcr(file, sel, size) {
     }
   }
 
-  st.hidden = false; st.textContent = 'Reading the bill…';
+  reading(true, 'Reading the bill…');
   try {
     const text = await readOnDevice(cropped, (p) => { st.textContent = `Reading the bill… ${Math.round(p * 100)}%`; });
-    st.hidden = true;
+    reading(false);
     if (!text.trim()) { toast('Couldn\'t read the bill — try a tighter crop, or speak/type the items'); return; }
     $('#pasteBox').hidden = false;
     $('#billText').value = text.trim();
@@ -604,7 +614,7 @@ async function runOcr(file, sel, size) {
       toast('That photo could not be read — try a sharper one');
     }
   } catch {
-    st.hidden = true;
+    reading(false);
     toast('The photo could not be read — check your internet, or speak/type the items');
   }
 }
@@ -894,7 +904,7 @@ $('#btnSpeakPeople').addEventListener('click', () => {
     onFinal: (t) => {
       const names = parsePeopleCommand(t);
       const n = addPeople(names);
-      toast(n ? `${n} added` : 'Didn\'t catch the names — try saying “Rahul, Priya”');
+      toast(n ? `${n} added` : 'Didn\'t catch the names — try saying “Vidyut, Mohor”');
     },
   });
 });
@@ -1054,7 +1064,7 @@ function runSplitCommand(raw) {
     const pnames = S.people.filter(p => intent.personIds.includes(p.id)).map(p => p.name).join(', ');
     toast(`${pnames} fixed at ${inr(intent.amount)} — the rest is split equally`);
   } else {
-    toast('Didn\'t catch that — try “sab barabar”, “paneer Rahul”, or “Rahul 400”');
+    toast('Didn\'t catch that — try “sab barabar”, “paneer Vidyut”, or “Vidyut 400”');
   }
 }
 $('#btnRunCmd').addEventListener('click', () => {

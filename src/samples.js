@@ -11,7 +11,7 @@ Table 4  Date 21/12/26
 GST 5% 39
 Total 819
 Thank you, visit again`,
-    people: ['Rahul', 'Priya', 'Aman'],
+    people: ['Vidyut', 'Mohor', 'Atharva'],
   },
   chai: {
     title: 'Gupta Chai Stall',

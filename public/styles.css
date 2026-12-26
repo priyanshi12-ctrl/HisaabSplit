@@ -108,16 +108,26 @@ img, svg { max-width: 100%; }
 .nav-links { display: flex; align-items: center; gap: clamp(8px, 2vw, 20px); margin-left: auto; }
 .nav-links .nav-link { margin-left: 0; }
 .theme-toggle {
-  display: grid; place-items: center;
+  position: relative; display: grid; place-items: center;
   width: 40px; height: 40px;
   border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--card); color: var(--ink);
-  transition: border-color var(--fast), color var(--fast);
+  overflow: hidden;
+  transition: border-color var(--fast), color var(--fast), background var(--fast),
+              transform .18s var(--ease), box-shadow .18s var(--ease);
 }
-.theme-toggle:hover { border-color: var(--line-2); color: var(--accent-text); }
-.theme-toggle .i-moon { display: none; }
-html[data-theme="dark"] .theme-toggle .i-sun { display: none; }
-html[data-theme="dark"] .theme-toggle .i-moon { display: block; }
+.theme-toggle:hover { border-color: var(--accent-ring); color: var(--accent-text); background: var(--paper-2); }
+.theme-toggle:active { transform: scale(.9); }
+.theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* both icons sit in the same place; the one for the other theme waits, turned away */
+.theme-toggle svg {
+  position: absolute;
+  transition: opacity .28s var(--ease), transform .42s var(--ease);
+}
+.theme-toggle .i-sun { opacity: 1; transform: rotate(0deg) scale(1); }
+.theme-toggle .i-moon { opacity: 0; transform: rotate(-90deg) scale(.4); }
+html[data-theme="dark"] .theme-toggle .i-sun { opacity: 0; transform: rotate(90deg) scale(.4); }
+html[data-theme="dark"] .theme-toggle .i-moon { opacity: 1; transform: rotate(0deg) scale(1); }
 
 /* ---------- hero: one line, one demo ---------- */
 .hero {
@@ -340,6 +350,37 @@ html[data-theme="dark"] .cta-bar { background: linear-gradient(to top, var(--car
   border: 1px solid var(--line-2); background: var(--card); resize: vertical; line-height: 1.45;
 }
 .paste-actions { display: flex; gap: 8px; margin-top: 8px; }
+/* A bill being read: the lines it will have, drawn in grey, sweeping while the photo is scanned.
+   It sits where the receipt lines land, so the card does not jump when the result arrives. */
+.scan-skeleton {
+  display: grid; gap: 11px;
+  margin: 10px 0; padding: 15px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--card);
+}
+.sk-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.sk-bar {
+  position: relative; height: 10px; border-radius: 999px;
+  background: var(--line); overflow: hidden;
+}
+.sk-bar.sk-end { width: 46px; flex: 0 0 auto; }
+.sk-row.sk-total { padding-top: 8px; border-top: 1px dashed var(--line-2); }
+.sk-row.sk-total .sk-bar { height: 13px; }
+.sk-bar::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .8), transparent);
+  transform: translateX(-100%);
+  animation: sk-sweep 1.25s ease-in-out infinite;
+}
+html[data-theme="dark"] .sk-bar::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .12), transparent);
+}
+.sk-row:nth-child(2) .sk-bar::after { animation-delay: .1s; }
+.sk-row:nth-child(3) .sk-bar::after { animation-delay: .2s; }
+.sk-row:nth-child(4) .sk-bar::after { animation-delay: .3s; }
+.sk-row:nth-child(5) .sk-bar::after { animation-delay: .4s; }
+@keyframes sk-sweep { to { transform: translateX(100%); } }
+
 .ocr-status { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: .84rem; color: var(--ink-soft); }
 .ocr-review { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--paper-2); }
 .ocr-review.warn { border-color: var(--amber); background: var(--amber-soft); }
@@ -731,3 +772,23 @@ html[data-theme="dark"] .cta-bar { background: linear-gradient(to top, var(--car
 .cmd-adv > summary { color: var(--ink-soft); }
 .toggle-person { /* the avatar pill is the control; .pick carries the look */ }
 .sample-card, .sample-bill { /* chips inside the sample row */ }
+
+/* ---------- moving between pages ----------
+   Cross-document view transitions where the browser has them; the .fade-out / .fade-in classes
+   that nav.js applies are the fallback for the browsers that don't. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: page-out .2s ease both; }
+::view-transition-new(root) { animation: page-in .3s var(--ease) both; }
+@keyframes page-out { to { opacity: 0; transform: translateY(-5px); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(7px); } }
+
+html.fade-out body { opacity: 0; transition: opacity .18s ease; }
+html.fade-in body { animation: page-in .32s var(--ease) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle, .theme-toggle svg { transition: none; }
+  .theme-toggle:active { transform: none; }
+  .sk-bar::after { animation: none; opacity: 0; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  html.fade-out body, html.fade-in body { transition: none; animation: none; opacity: 1; }
+}

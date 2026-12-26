@@ -116,7 +116,22 @@ That is the only change to the test suite.
 
 ---
 
-## 8. Still to do
+## 8. Round two — the changes after the first deploy
+
+| Asked for | Done |
+|---|---|
+| Remove "Open the app" | Gone from the landing nav, the footer and the closing section. "Split a bill" in the hero and "Open BillBarabar" at the end both still lead to `/app.html`. |
+| Remove the Privacy option | Gone from both nav bars, both footers and the two links in the "Said plainly" band. `privacy.html` still exists and still deploys at `/privacy.html` — it is just unlinked. |
+| Sample names | `src/samples.js` restaurant sample is now **Vidyut, Mohor, Atharva**. The split is unchanged — Vidyut ₹263, Mohor ₹323, Atharva ₹233 — so the landing page's hero receipt and phone show the same sums with the new names. The chai and Goa samples keep their own names. |
+| Transitions between pages | `@view-transition { navigation: auto }` in `styles.css` (native cross-document view transitions) plus `public/nav.js`, a 50-line fade fallback for browsers that don't have them. Both respect `prefers-reduced-motion`. |
+| Skeleton while scanning | `#scanSkeleton` in `app.html` — five shimmering bars where the bill lines will land, shown and hidden by `reading()` inside `runOcr()` in `src/main.js`, for both the AI scan and the on-device read. |
+| Eyebrow | "Free · No login · Built for how India pays" → **"Built for how India pays"**. |
+| Theme switch animation | The sun and moon now cross-fade, rotate and scale into each other instead of snapping; the button also scales down on press and tints on hover. |
+
+`tests/regressions.test.js` was updated with the new sample names — those five tests read the
+restaurant sample and assert on its people. 256 pass, 0 fail.
+
+## 9. Still to do
 
 - [x] Photos — no photographs, by choice; the four panels are drawn
 - [ ] Real domain, if not `billbarabar.vercel.app`
