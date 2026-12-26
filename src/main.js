@@ -117,6 +117,7 @@ $$('.chip.say').forEach(c => c.addEventListener('click', () => {
 
 // ---------- APP: render ----------
 function setStep(n) {
+  const was = S.step;
   S.step = n; save();
   $$('.ws-step').forEach(b => {
     const k = +b.dataset.step;
@@ -126,6 +127,24 @@ function setStep(n) {
   for (let i = 1; i <= 4; i++) $('#panel-' + i).hidden = i !== n;
   if (n === 3) renderSplit();
   if (n === 4) renderResult();
+  // One panel is swapped for another, and the page gets shorter or taller underneath the person:
+  // the browser keeps the old scroll offset, which is how "Next: who was there?" left them staring
+  // at the marketing sections far below the app. Bring the top of the app card back up under the
+  // sticky header, where the step tabs and the new panel's title are.
+  if (n !== was) scrollToApp();
+}
+
+// scrollToApp() — put the top of the workspace under the sticky header (never past the top of the
+// page). Guarded: a browser without window.scrollTo, or a test, simply does nothing.
+function scrollToApp() {
+  const card = document.querySelector('.workspace') || $('#app');
+  if (!card || typeof window.scrollTo !== 'function') return;
+  const nav = document.querySelector('.nav');
+  const navH = nav && nav.getBoundingClientRect ? nav.getBoundingClientRect().height || 0 : 0;
+  const here = window.scrollY || window.pageYOffset || 0;
+  const top = card.getBoundingClientRect ? card.getBoundingClientRect().top : 0;
+  const y = Math.max(0, Math.round(here + top - navH - 10));
+  try { window.scrollTo({ top: y, behavior: 'smooth' }); } catch { window.scrollTo(0, y); }
 }
 $$('.ws-step').forEach(b => b.addEventListener('click', () => setStep(+b.dataset.step)));
 $$('[data-goto]').forEach(b => b.addEventListener('click', () => setStep(+b.dataset.goto)));
