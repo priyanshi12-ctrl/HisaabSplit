@@ -29,6 +29,10 @@ const DEFAULT_MODEL = 'gpt-4o-mini';
 // two attempts together still finish inside the browser's own 25 s wait.
 const UPSTREAM_TIMEOUT_MS = 11000;
 const UPSTREAM_ATTEMPTS = 2;
+// The photo may be 4 MB; base64 makes that ~5.4 MB, and the JSON wrapper adds a little more. A body
+// bigger than this is refused before anything is parsed, so a huge request cannot be used to make
+// the function allocate memory it did not agree to.
+const MAX_BODY_BYTES = 6 * 1024 * 1024;
 
 // ip -> [timestamps]. Memory only, on purpose: no database, nothing to leak.
 const hits = new Map();
@@ -126,6 +130,9 @@ export function answerText(payload) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
   const json = (status, body) => { res.status(status).json(body); };
 
   if (req.method === 'OPTIONS') { res.status(204).end(); return; }
@@ -134,6 +141,21 @@ export default async function handler(req, res) {
   const cfg = config();
   if (!cfg.key) {
     json(503, { ok: false, code: 'unconfigured', error: 'AI scanning is not set up on this deployment.' });
+    return;
+  }
+
+  const type = String((req.headers && (req.headers['content-type'] || req.headers['Content-Type'])) || '').toLowerCase();
+  if (type && !type.startsWith('application/json')) {
+    json(415, { ok: false, code: 'type', error: 'Send the photo as JSON.' });
+    return;
+  }
+  const declared = Number((req.headers && (req.headers['content-length'] || req.headers['Content-Length'])) || 0);
+  if (isFinite(declared) && declared > MAX_BODY_BYTES) {
+    json(413, { ok: false, code: 'too-large', error: 'That request is too big. The photo limit is 4 MB.' });
+    return;
+  }
+  if (typeof req.body === 'string' && req.body.length > MAX_BODY_BYTES) {
+    json(413, { ok: false, code: 'too-large', error: 'That request is too big. The photo limit is 4 MB.' });
     return;
   }
 

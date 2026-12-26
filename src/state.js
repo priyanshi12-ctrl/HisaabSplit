@@ -83,7 +83,7 @@ export function normalizeState(saved, newId = makeId) {
   S.people = src.people.map(p => ({
     id: p.id,
     name: (typeof p.name === 'string' && p.name.trim()) ? p.name.trim().slice(0, 20) : 'Guest',
-    color: typeof p.color === 'string' ? p.color : '#e7b72e',
+    color: (typeof p.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(p.color.trim())) ? p.color.trim() : '#e7b72e',
     ...(typeof p.upi === 'string' ? { upi: p.upi.trim() } : {}),
   }));
 

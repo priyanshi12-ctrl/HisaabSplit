@@ -311,3 +311,53 @@ test('scan api: a provider that fails once is asked again, silently', async () =
     });
   });
 });
+
+// The route refuses work it never agreed to do: the wrong content type, a body bigger than the
+// photo limit allows, and it says so in one short line without naming anything internal.
+test('the scan route refuses a non-JSON request and an oversized body', async () => {
+  await withEnv({ VISION_API_KEY: KEY }, async () => {
+    resetRateLimit();
+
+    const wrongType = fakeRes();
+    await handler(req({ headers: { 'x-forwarded-for': '9.9.9.9', 'content-type': 'text/plain' } }), wrongType);
+    assert.equal(wrongType.statusCode, 415);
+    assert.equal(wrongType.body.ok, false);
+    assert.match(wrongType.body.error, /JSON/);
+
+    const tooBigHeader = fakeRes();
+    await handler(req({ headers: { 'x-forwarded-for': '9.9.9.9', 'content-type': 'application/json', 'content-length': String(7 * 1024 * 1024) } }), tooBigHeader);
+    assert.equal(tooBigHeader.statusCode, 413);
+
+    const tooBigBody = fakeRes();
+    await handler({ method: 'POST', body: 'x'.repeat(7 * 1024 * 1024), headers: { 'x-forwarded-for': '9.9.9.9' } }, tooBigBody);
+    assert.equal(tooBigBody.statusCode, 413);
+  });
+});
+
+// Whatever the provider said — a key name, an account id, a stack of JSON — the reply to the browser
+// is one sentence, and the detail stays in the server log.
+test('a provider failure is reported without the provider’s own words', async () => {
+  await withEnv({ VISION_API_KEY: KEY }, async () => {
+    resetRateLimit();
+    const realFetch = global.fetch;
+    global.fetch = async () => ({
+      ok: false, status: 400,
+      text: async () => 'invalid api key: sk-secret-looking-thing for project 12345',
+    });
+    const realError = console.error;
+    const logged = [];
+    console.error = (...a) => logged.push(a.join(' '));
+    try {
+      const res = fakeRes();
+      await handler(req(), res);
+      assert.equal(res.statusCode, 502);
+      const asText = JSON.stringify(res.body);
+      assert.equal(/sk-secret-looking-thing|project 12345|invalid api key/i.test(asText), false, 'the provider text is not echoed');
+      assert.equal(res.headers['x-content-type-options'], 'nosniff');
+      assert.ok(logged.join(' ').includes('400'), 'the detail is in the log instead');
+    } finally {
+      global.fetch = realFetch;
+      console.error = realError;
+    }
+  });
+});

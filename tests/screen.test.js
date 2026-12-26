@@ -144,3 +144,63 @@ test('a step change brings the app card back into view, and loading the page doe
   assert.equal(calls.length, 0, 'asking for the step you are already on does not scroll');
   assert.deepEqual(app.errors, []);
 });
+
+// Clearing the bill replaces the whole state, and an empty state is already on step 1 — so the step
+// never changes and setStep() has nothing to notice. The person was left wherever the summary's long
+// panel had scrolled to, which is the "See it without a bill" samples below the app.
+test('a new bill asked for from the summary brings the app back into view', async () => {
+  const calls = [];
+  const app = await bootApp(new Map());
+  app.window.scrollTo = (...args) => { calls.push(args[0]); };
+
+  app.window.document.querySelector('.sample-card').click();
+  app.window.document.querySelector('#toStep2').click();
+  app.window.document.querySelector('#toStep3').click();
+  app.window.document.querySelector('#toStep4').click();
+  calls.length = 0;
+
+  // the button asks twice: one stray tap cannot throw away a bill
+  const btn = app.window.document.querySelector('#btnNewBillTop');
+  btn.click();
+  assert.equal(calls.length, 0, 'the arming tap alone does not move the page');
+  btn.click();
+
+  assert.equal(calls.length, 1, 'clearing the bill scrolls once, back to the app card');
+  assert.equal(app.window.document.querySelector('.ws-step.active').dataset.step, '1');
+  assert.equal(app.window.document.querySelector('#btnNewBillTop').textContent.trim(), 'New bill', 'the button forgets it was armed');
+  assert.deepEqual(app.errors, []);
+});
+
+// A bill is text from outside: a photo, a pasted SMS, a spoken line. Anything that lands in the DOM
+// goes through escapeHtml — the hero preview was the one place that did not.
+test('an item name from a bill cannot inject markup into the page', async () => {
+  const app = await bootApp(new Map());
+  const doc = app.window.document;
+  const chip = doc.querySelector('.chip.say');
+  chip.dataset.say = '1 <img src=x onerror="window.__pwned=1"> 50';
+  chip.click();
+  const list = doc.querySelector('#heroItems');
+  assert.equal(list.querySelectorAll('img').length, 0, 'no element is created from the name');
+  assert.ok(list.textContent.includes('<img'), 'the markup is shown as text instead');
+  assert.equal(app.window.__pwned, undefined);
+  assert.deepEqual(app.errors, []);
+});
+
+// Avatar colours are written into a style attribute. A saved bill is data that came from somewhere
+// else once, so only a plain hex colour is accepted and anything else falls back to the brand.
+test('a saved bill cannot smuggle CSS out of the avatar colour slot', async () => {
+  const saved = {
+    v: 3, title: 'Dinner', step: 2, mode: 'equal', upi: '', billId: '',
+    items: [{ id: 'i1', name: 'Chai', qty: 1, price: 20, conf: 'ok' }],
+    extras: [], fixed: {}, paid: {},
+    people: [{ id: 'p1', name: 'Rahul', color: '#fff" onmouseover="window.__pwned=1' }],
+  };
+  const app = await bootApp(new Map(), { saved });
+  const doc = app.window.document;
+  const avatar = doc.querySelector('#peopleChips .avatar');
+  assert.ok(avatar, 'the person is still listed');
+  assert.equal(avatar.getAttribute('style').includes('onmouseover'), false, 'no event handler in a style attribute');
+  assert.equal(avatar.getAttribute('style').includes('#e7b72e'), true, 'the brand colour is used instead');
+  assert.equal(app.window.__pwned, undefined);
+  assert.deepEqual(app.errors, []);
+});

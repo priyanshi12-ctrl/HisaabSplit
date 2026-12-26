@@ -9,7 +9,7 @@ import {
   UPI_ID_NOT_USED, UPI_OWNER_UNKNOWN, UPI_MISSING, upiMissingNote, upiOnOwnCard, upiClashNote,
   receiverUpiRows, shareBlockWarning, fixedLabel, scanReview,
 } from './views.js';
-import { escapeHtml, el, initial } from './render.js';
+import { escapeHtml, el, initial, safeColor } from './render.js';
 import { SAMPLES } from './samples.js';
 import { listen, recognitionSupported, speakHindi } from './speech.js';
 import {
@@ -94,7 +94,7 @@ function heroRender(items, spoken) {
     total += amt;
     const li = document.createElement('li');
     li.style.animationDelay = (i * 0.12) + 's';
-    li.innerHTML = `<span>${it.name}${it.qty > 1 ? ' × ' + it.qty : ''}</span><span>${it.price != null ? inr(amt) : '—'}</span>`;
+    li.innerHTML = `<span>${escapeHtml(it.name)}${it.qty > 1 ? ' × ' + it.qty : ''}</span><span>${it.price != null ? inr(amt) : '—'}</span>`;
     ul.appendChild(li);
   });
   $('#heroTotal').textContent = inr(total);
@@ -781,7 +781,7 @@ function renderPeople() {
   S.people.forEach(p => {
     const node = document.createElement('span');
     node.className = 'person-chip';
-    node.innerHTML = `<span class="avatar" style="background:${p.color}">${escapeHtml(initial(p.name))}</span>${escapeHtml(p.name)}<button class="rm" aria-label="remove ${escapeHtml(p.name)}">✕</button>`;
+    node.innerHTML = `<span class="avatar" style="background:${safeColor(p.color)}">${escapeHtml(initial(p.name))}</span>${escapeHtml(p.name)}<button class="rm" aria-label="remove ${escapeHtml(p.name)}">✕</button>`;
     node.querySelector('.rm').addEventListener('click', () => {
       S.people = S.people.filter(x => x.id !== p.id);
       S.items.forEach(it => { if (it.assignees) it.assignees = it.assignees.filter(id => id !== p.id); });
@@ -932,7 +932,7 @@ function renderPreview() {
   const r = computeSplit(splitArgs());
   if (r.error) { box.innerHTML = `<span class="lp-chip err">${escapeHtml(r.error)}</span>`; return; }
   box.innerHTML = r.shares.map(s =>
-    `<span class="lp-chip"><span class="avatar" style="background:${s.person.color};width:20px;height:20px;font-size:.7rem">${escapeHtml(initial(s.person.name))}</span> ${escapeHtml(s.person.name)}: <b>${inr(s.amount)}</b></span>`
+    `<span class="lp-chip"><span class="avatar" style="background:${safeColor(s.person.color)};width:20px;height:20px;font-size:.7rem">${escapeHtml(initial(s.person.name))}</span> ${escapeHtml(s.person.name)}: <b>${inr(s.amount)}</b></span>`
   ).join('');
 }
 
@@ -1099,7 +1099,7 @@ function shareCard(c, idx) {
   const card = el('div', { class: 'result-card' });
   card.style.animationDelay = (idx * 0.07) + 's';
   card.innerHTML = `
-    <div class="rc-head"><span class="avatar" style="background:${c.person.color}">${escapeHtml(initial(c.person.name))}</span><b>${escapeHtml(c.person.name)}</b></div>
+    <div class="rc-head"><span class="avatar" style="background:${safeColor(c.person.color)}">${escapeHtml(initial(c.person.name))}</span><b>${escapeHtml(c.person.name)}</b></div>
     <div class="rc-amount">${inr(c.amount)} <small>${c.amount === 0 ? '' : 'their share'}</small></div>
     <div class="rc-break">${c.lines.map(l => escapeHtml(l.label)).join(' · ') || '—'}</div>
     <div class="rc-actions"></div>
@@ -1275,7 +1275,7 @@ function renderReceiverUpi(model) {
   box.appendChild(head);
   rows.forEach(r => {
     const row = el('div', { class: 'recv-row' + (r.missing ? ' missing' : '') });
-    row.innerHTML = `<span class="recv-who"><span class="avatar" style="background:${r.person.color}">${escapeHtml(initial(r.person.name))}</span>
+    row.innerHTML = `<span class="recv-who"><span class="avatar" style="background:${safeColor(r.person.color)}">${escapeHtml(initial(r.person.name))}</span>
       <b>${escapeHtml(r.person.name)}</b> <span class="recv-amt">receives ${inr(r.amount)}</span></span>
       <input class="recv-upi" inputmode="email" autocomplete="off" placeholder="name@bank — required"
         value="${escapeHtml(r.upi)}" aria-label="UPI ID for ${escapeHtml(r.person.name)}, required to receive money" />
@@ -1456,7 +1456,7 @@ function paidRow(p, r, paying) {
   // every receiver for the ID it needs — both write the same person's UPI ID.
   const askUpi = paying || (r.receivers || []).some(x => x.id === p.id);
   row.innerHTML = `
-    <span class="paid-who"><span class="avatar" style="background:${p.color}">${escapeHtml(initial(p.name))}</span><span class="paid-name">${escapeHtml(p.name)}</span></span>
+    <span class="paid-who"><span class="avatar" style="background:${safeColor(p.color)}">${escapeHtml(initial(p.name))}</span><span class="paid-name">${escapeHtml(p.name)}</span></span>
     <span class="paid-in${askUpi ? '' : ' paid-in-2'}">
       ${askUpi && !paying ? upiBox : ''}
       <input class="paid-amt" inputmode="decimal" placeholder="paid ₹" value="${escapeHtml(S.paid[p.id] ?? '')}" aria-label="amount paid by ${escapeHtml(p.name)}" />
