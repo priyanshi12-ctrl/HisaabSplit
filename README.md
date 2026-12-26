@@ -2,7 +2,7 @@
 
 Split any bill by photo, text or voice — and send everyone their UPI payment link.
 
-**Live:** https://hisaab-split-zeta.vercel.app/
+**Live:** https://hisaab-split-zeta.vercel.app
 
 ## Problem
 
@@ -50,7 +50,7 @@ On a purely static host (`dist/` alone) there is no `/api/scan`; the app notices
 
 ## Tests
 
-`npm test` runs `node --test tests/*.test.js` — 235 tests; most are pure logic, and the screen tests drive the real `src/main.js` under jsdom:
+`npm test` runs `node --test tests/*.test.js` — 238 tests; most are pure logic, and the screen tests drive the real `src/main.js` under jsdom:
 
 - `tests/parser.test.js` — 12 tests: Hinglish bill lines, quantities, amounts, spoken prices, people and split commands.
 - `tests/split.test.js` — 14 tests: equal / item-wise / fixed splits, shared items, tax and service charge, bill-total reconciliation, rounding to the paisa, UPI and pay-page link building.
@@ -59,7 +59,7 @@ On a purely static host (`dist/` alone) there is no `/api/scan`; the app notices
 - `tests/regressions.test.js` — 47 tests: the fixed bugs and the flows around them (unique ids, saved data repair, shortfall and excess blocking, pay links per settlement, payee naming, whole-word commands, invalid and negative amounts, reload).
 - `tests/theme.test.js` — 6 tests: the light / dark palette, the switch markup, and the removed "Open app" links.
 - `tests/receivers.test.js` — 12 tests: the UPI ID each receiver needs, the warning before sharing, the summary's pay links, the photo reading against the printed total, and the fixed-amount labels.
-- `tests/ocr.test.js` — 14 tests: the grey-level threshold, the crop rectangle, the bill score, the choice between the English-only and the English + Hindi reading, and the two bugs that made a cropped upload fail (a photo size read after the crop preview was cleared, and Tesseract's progress event read as a number).
+- `tests/ocr.test.js` — 15 tests: the grey-level threshold, the crop rectangle, the bill score, the choice between the English-only and the English + Hindi reading, small screenshots, which OCR read worse at their own size, are enlarged before reading, and the two bugs that made a cropped upload fail (a photo size read after the crop preview was cleared, and Tesseract's progress event read as a number), and that the local OCR files are only probed when the build ships them (`VITE_OCR_LOCAL=1`; otherwise the CDN is used directly, so no 404 on every scan).
 - `tests/screen.test.js` — 5 tests: the receiver boxes and pay link on screen, the warn-then-share behaviour, the fixed-mode labels with Clear, and the camera / gallery / crop controls.
 - `tests/payments.test.js` — 17 tests: pending / partial / paid, the remaining amount in the pay link and the shared summary, zero / negative / excess refused, Undo, Mark fully paid, the edit warning, and payments carried through saved-data repair.
 - `tests/bills.test.js` — 10 tests: the saved-bill book — save, replace instead of duplicating, rename, delete, the snapshot, a broken entry, and its own storage key.

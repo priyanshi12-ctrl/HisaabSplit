@@ -104,8 +104,9 @@ export function normalizeState(saved, newId = makeId) {
   S.extras = src.extras.map(ex => {
     const label = (typeof ex.label === 'string' && ex.label.trim()) ? ex.label.trim().slice(0, 30) : 'Charge';
     const isDiscount = /\bdiscount\b/i.test(label);
-    // a charge can never be negative; only a discount can
-    const amount = isDiscount ? parseDiscountAmount(ex.amount) : parseNonNegative(ex.amount);
+    // only a discount or a round-off can be negative
+    const roundDown = /round\s*off/i.test(label) && Number(ex.amount) < 0;
+    const amount = isDiscount || roundDown ? parseDiscountAmount(ex.amount) : parseNonNegative(ex.amount);
     return { id: ex.id, label, amount: amount == null ? 0 : round2(amount) };
   });
 

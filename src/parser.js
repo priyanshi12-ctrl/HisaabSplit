@@ -301,6 +301,33 @@ function tableRow(norm) {
   return { name: titleCase(m[1].trim()), qty, price, conf: 'ok' };
 }
 
+// OCR reads \u20b9 as a leading 2 or 7 (\u20b9180 -> 7180). Strip it only when the bill's own
+// Sub Total (or the twin GST line) proves the result.
+function fixRupeeAsDigit(items, extras, subtotal) {
+  const strip = (n) => (/^[27]\d/.test(String(n)) ? Number(String(n).slice(1)) : null);
+  const c = extras.find(e => /cgst/i.test(e.label)), s = extras.find(e => /sgst/i.test(e.label));
+  if (c && s) {
+    if (strip(s.amount) === c.amount) s.amount = c.amount;
+    else if (strip(c.amount) === s.amount) c.amount = s.amount;
+  }
+  if (subtotal == null || !items.length || items.length > 16 || items.some(i => i.price == null)) return;
+  const totals = items.map(i => round2(i.price * i.qty));
+  for (const want of [subtotal, strip(subtotal)]) {
+    if (want == null) continue;
+    const found = [];
+    for (let mask = 0; mask < (1 << items.length); mask++) {
+      const next = totals.map((t, k) => ((mask >> k) & 1 ? strip(t) : t));
+      if (next.every(v => v != null) && Math.abs(next.reduce((a, b) => a + b, 0) - want) < 0.05) found.push(next);
+    }
+    if (found.length !== 1) continue;   // none, or ambiguous: leave it for the person
+    found[0].forEach((t, k) => {
+      if (t === totals[k]) return;
+      items[k].price = tidy(t / items[k].qty); items[k].conf = 'ok'; delete items[k].flag;
+    });
+    return;
+  }
+}
+
 // Full bill text -> { items, billTotal, extras, ignored, printedSubtotal }
 //
 // A printed bill is a table with a life of its own around it: shop name, GSTIN, invoice number,
@@ -320,7 +347,7 @@ export function parseBillText(text) {
       lines.push(...parts);
     } else lines.push(rl);
   }
-  const norms = lines.map(l => l.replace(CLEAN_RE, ' ').replace(/\b([cs])gs{1,2}t\b/gi, (m, a) => a.toUpperCase() + 'GST').trim());
+  const norms = lines.map(l => l.replace(CLEAN_RE, ' ').replace(/(\d),\s+(?=\d{3}\.\d\d)/g, '$1').replace(/\b([cs])gs{1,2}t\b/gi, (m, a) => a.toUpperCase() + 'GST').trim());
 
   // the table: the header row, and the line that closes it
   const headIdx = norms.findIndex(n => isItemHeaderLine(n));
@@ -456,6 +483,7 @@ export function parseBillText(text) {
     const diff = round2(billTotal - items.reduce((a, i) => a + i.price * i.qty, 0) - extras.reduce((a, e) => a + e.amount, 0));
     if (diff !== 0 && Math.abs(diff) < 1) extras.push({ label: 'Round Off', amount: diff });
   }
+  fixRupeeAsDigit(items, extras, printedSubtotal);
   // if we found priced lines, price-less lines before the first or after the last
   // priced line are headers/noise (shop name etc.) — not items
   const isNegativeLine = (it) => it.price == null && NEG_AMOUNT_RE.test(it.rejectedFrom || '');
@@ -592,8 +620,11 @@ function chargeLabel(norm) {
     .replace(/%/g, ' ')
     .replace(/[^a-zA-Z\u0900-\u097F\s]/g, ' ')    // "@", ":", "-", brackets — not part of a name
     .replace(/\s+/g, ' ')
-    .trim();
-  return titleCase(words) || 'Charges';
+    .trim()
+    .replace(/\s+([A-Za-z])\1+$/, '');    // "SGST XX": the ₹ read as a doubled letter
+  // the ₹ is read as a stray X, %, & or a single letter next to the words — "CGST: 2.5% X" —
+  // so the same crumb-trimmer the item names use finishes the label
+  return dropOcrTail(titleCase(words)) || 'Charges';
 }
 
 // a charge is never below ₹0 — except a discount or a round-off, which the bill prints negative

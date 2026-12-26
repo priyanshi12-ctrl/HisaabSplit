@@ -33,3 +33,20 @@ Time: 09:08`);
   assert.deepStrictEqual(r.extras.map(e => e.amount), [8.25, 8.25, -0.5]);
   assert.strictEqual(r.billTotal, 346);
 });
+
+test('rupee sign read as a leading digit', () => {
+  const r = parseBillText('2 x Chicken Biryani 7640.00\n1 x Dal Makhani 2260.00\n3 x Garlic Naan 7180.00\n2 x Gulab Jamun (2 pc) 7180.00\n2 x Mineral Water 280.00\nSUBTOTAL 71,340.00\nCGST (2.5%) 33.50\nSGST (2.5%) 733.50\nTOTAL 1,407.00');
+  assert.deepStrictEqual(r.items.map(i => i.price * i.qty), [640, 260, 180, 180, 80]);
+  assert.deepStrictEqual(r.extras.map(e => e.amount), [33.5, 33.5]);
+});
+
+// The ₹ next to a tax line is read as a stray X, %, & or a doubled letter — "CGST: 25% X",
+// "SGST: 2.5% XX". Those crumbs are not words of the charge.
+test('a charge label drops the stray letters the ₹ leaves behind', () => {
+  const one = (line) => parseBillText(`Item Price\nX 10 1 10\nSub-Total: 10\n${line}\nMode: Cash Total: 18.25`).extras;
+  assert.deepStrictEqual(one('CGST: 25% X 8.25').map(e => e.label), ['CGST']);
+  assert.deepStrictEqual(one('SGST: 2.5% XX 8.25').map(e => e.label), ['SGST']);
+  assert.deepStrictEqual(one('Service Charge 8.25').map(e => e.label), ['Service Charge'], 'a real word is untouched');
+  assert.deepStrictEqual(one('Packing Charge & 8.25').map(e => e.label), ['Packing Charge']);
+  assert.deepStrictEqual(one('Discount QQ 8.25').map(e => [e.label, e.amount]), [['Discount', -8.25]], 'and it stays a discount');
+});

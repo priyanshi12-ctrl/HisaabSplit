@@ -10,6 +10,18 @@
 const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js';
 const LOCAL = { workerPath: '/ocr/worker.min.js', corePath: '/ocr/', langPath: '/ocr/lang' };
 
+// The OCR engine and its language models can be shipped with the app (public/ocr/) so a scan works
+// offline and does not download 9 MB from a CDN. They are gitignored, so a deployment that has not
+// shipped them would answer 404 to the probe that looks for them — and that 404 showed up in the
+// console of every scan. Asking is therefore opt-in: the dev server uses the local files because
+// they are on disk, and a production build uses them only when the build was told to
+// (VITE_OCR_LOCAL=1, which also means the files were shipped). Otherwise the CDN is used directly,
+// with nothing probed and nothing logged.
+export function localOcrEnabled(env = {}) {
+  return Boolean(env && (env.VITE_OCR_LOCAL === '1' || env.DEV === true));
+}
+const ENV = (typeof import.meta !== 'undefined' && import.meta.env) || {};
+
 // A bill is a single column of text lines, sometimes a table: page segmentation mode 4.
 // (6, a uniform block, breaks bills with two columns such as "item ₹ / item ₹".)
 export const BILL_PSM = 4;
@@ -158,7 +170,9 @@ export async function preprocessPhoto(file, opts = {}) {
     return file;
   }
   try {
-    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    // small screenshots are enlarged: at their own size the \u20b9 is read as a digit
+    const long = Math.max(bitmap.width, bitmap.height);
+    const scale = long < 1200 ? Math.min(4, 2800 / long) : Math.min(1, maxEdge / long);
     const w = Math.max(1, Math.round(bitmap.width * scale));
     const h = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = makeCanvas(w, h);
@@ -216,7 +230,8 @@ export async function cropPhoto(file, rect) {
 }
 
 function createWorkerWith(Tesseract, langs, logger) {
-  return Tesseract.createWorker(langs, 1, { ...(canvasCache === false ? {} : LOCAL), logger }).catch(() =>
+  const local = canvasCache === true ? LOCAL : {};
+  return Tesseract.createWorker(langs, 1, { ...local, logger }).catch(() =>
     Tesseract.createWorker(langs, 1, { logger })
   );
 }
@@ -226,7 +241,9 @@ async function getWorker(logger) {
     workerPromise = (async () => {
       const Tesseract = await loadTesseract();
       let localOk = false;
-      try { localOk = (await fetch('/ocr/worker.min.js', { method: 'HEAD' })).ok; } catch {}
+      if (localOcrEnabled(ENV)) {
+        try { localOk = (await fetch('/ocr/worker.min.js', { method: 'HEAD' })).ok; } catch {}
+      }
       canvasCache = localOk;
       const worker = await createWorkerWith(Tesseract, ['eng', 'hin'], logger);
       try { await worker.setParameters({ tessedit_pageseg_mode: String(BILL_PSM) }); } catch {}

@@ -186,7 +186,7 @@ function renderExtras() {
       const label = e.target.value.trim() || 'Charge';
       // a charge turned into a discount takes its amount below zero; the other way round, above
       if (isDiscountLabel(label) && ex.amount > 0) ex.amount = -ex.amount;
-      else if (!isDiscountLabel(label) && ex.amount < 0) ex.amount = Math.abs(ex.amount);
+      else if (!isDiscountLabel(label) && !/round\s*off/i.test(label) && ex.amount < 0) ex.amount = Math.abs(ex.amount);
       ex.label = label; save(); renderExtras(); renderTotals(); renderSplit();
     });
     amountInput.addEventListener('change', e => {
@@ -474,8 +474,9 @@ async function runOcr(file, sel, size) {
     $('#billText').value = text.trim();
     const r = parseBillText(text);
     if (r.items.length) {
-      const beforeItems = S.items.length;
-      const beforeExtras = S.extras.length;
+      S.items = []; S.extras = []; S.billTotal = null;
+      const beforeItems = 0;
+      const beforeExtras = 0;
       applyBillText(text);
       $('#pasteBox').hidden = true;
       lastScan = {
@@ -564,6 +565,12 @@ function currentScanReview() {
   });
 }
 
+// The review no longer prints the lines under the message (the Bill card lists them), so the
+// wording "Fix the lines marked below" would point at nothing: it is said in the bill instead.
+function reviewMessage(r) {
+  return String(r.message || '').replace(/\bmarked below\b/g, 'marked in the bill');
+}
+
 function showScanReview() {
   const box = $('#ocrReview');
   const r = currentScanReview();
@@ -577,7 +584,7 @@ function showScanReview() {
   box.className = 'ocr-review' + (r.matches ? ' ok' : ' warn');
   box.innerHTML = `
     <p class="ocr-source">${escapeHtml(scanSourceLabel(r.source))}</p>
-    <p class="ocr-msg">${escapeHtml(r.message)}</p>
+    <p class="ocr-msg">${escapeHtml(reviewMessage(r))}</p>
     ${r.note ? `<p class="ocr-note">${escapeHtml(r.note)}</p>` : ''}
     <ul class="ocr-lines"></ul>
     <ul class="ocr-charges"></ul>
