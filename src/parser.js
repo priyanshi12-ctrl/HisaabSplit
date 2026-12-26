@@ -500,6 +500,15 @@ export function parseBillText(text) {
     items.length = 0;
     items.push(...kept);
   }
+  dropLetterhead(items, ignored);
+  // A photo the OCR could not really read leaves a pile of name-only rows ("Tno Date Tne") and no
+  // amount anywhere on the bill. Nothing on it was priced, no total was printed, no charge was
+  // found: that is not a bill, and five empty lines are not a reading worth showing. Say so with
+  // an empty list and let the app offer the clearer photo, the text box or the voice instead.
+  if (items.length && !items.some(it => it.price != null && it.price > 0) && billTotal == null && !extras.length) {
+    for (const it of items) if (it.name) ignored.push(it.name);
+    items.length = 0;
+  }
   unifyNearNames(items);
   // The rupee sign read as a digit: on the photographed bill every printed amount came back with
   // one extra leading digit (₹538.00 -> 3538.00, ₹3,647.00 -> 23,647.00). No single line can prove
@@ -521,6 +530,37 @@ export function parseBillText(text) {
 // "Veg Biryani" on one line and "Veq Biryani" on the next are one dish, not two: two names that
 // differ by a single character are the same name, and the spelling used more often on the bill
 // wins. The rows stay separate — only the name is unified.
+// A photographed bill opens with the shop's own details — name, address, phone, tax number — and
+// OCR happily reads those rows as things being bought: "Hrbr Layout .kaiyan Napar" × 1, and a
+// "TIN" line priced at ₹2,80,81,176.93. No dish costs a phone number, so a line whose amount runs
+// to seven digits or more is not money at all (phone, TIN, GSTIN, bill number), and a line made of
+// address words belongs to the letterhead. Both are dropped before the bill is built; what was
+// dropped is kept in `ignored` so the person can see nothing vanished silently.
+const LETTERHEAD_RE = new RegExp([
+  '\\bcross\\b', '\\blayout\\b', '\\bnagar\\b', '\\bblock\\b', '\\broad\\b', '\\bstreet\\b',
+  '\\bfloor\\b', '\\bplot\\b', '\\bsector\\b', '\\bcolony\\b', '\\bnear\\b', '\\bopp\\b',
+  '\\bph\\b', '\\btel\\b', '\\bmob(?:ile)?\\b', '\\bmobile\\b', '\\btin\\b', '\\bgstin\\b',
+  '\\bcin\\b', '\\bcashier\\b', '\\bwaiter\\b', '\\bsteward\\b', '\\bcash\\s*/\\s*bill\\b',
+  '\\bbill\\s*no\\b', '\\bthank\\s*you\\b', '\\bvisit\\s*again\\b',
+].join('|'), 'i');
+
+// ₹10,00,000 and up on a single printed line is a phone number or a tax number, never a dish
+const NOT_MONEY_ABOVE = 1000000;
+
+function dropLetterhead(items, ignored) {
+  if (!items.length) return;
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    const it = items[i];
+    const name = String(it.name || '');
+    const price = it.price == null ? (it.lineTotal == null ? null : it.lineTotal * it.qty) : it.price * it.qty;
+    const phonePriced = price != null && Math.abs(price) >= NOT_MONEY_ABOVE;
+    if (phonePriced || LETTERHEAD_RE.test(name)) {
+      if (name) ignored.push(name);
+      items.splice(i, 1);
+    }
+  }
+}
+
 function unifyNearNames(items) {
   const oneApart = (a, b) => {
     a = a.toLowerCase(); b = b.toLowerCase();

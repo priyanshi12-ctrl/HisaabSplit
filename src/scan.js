@@ -126,8 +126,12 @@ export async function scanWithAI(blob, opts = {}) {
   if (!force && !aiScanOn(storage)) return { ok: false, reason: 'disabled', error: 'AI scanning is switched off.' };
   if (!fetchImpl) return { ok: false, reason: 'network', error: 'No network here.' };
   if (inFlight) return { ok: false, reason: 'busy', error: 'A scan is already running.' };
-  if (count >= SCAN_SESSION_MAX) return { ok: false, reason: 'cooldown', error: 'Too many scans in one go — reload the page.' };
-  if (lastAt && now - lastAt < SCAN_COOLDOWN_MS) return { ok: false, reason: 'cooldown', error: 'Just a moment — try again in a second.' };
+  // The cooldown and the per-page count are a guard against a page that scans in a loop. A person
+  // pressing "Try AI again" is not a loop: they saw the failure and asked for this one scan.
+  if (!force) {
+    if (count >= SCAN_SESSION_MAX) return { ok: false, reason: 'cooldown', error: 'Too many scans in one go — reload the page.' };
+    if (lastAt && now - lastAt < SCAN_COOLDOWN_MS) return { ok: false, reason: 'cooldown', error: 'Just a moment — try again in a second.' };
+  }
 
   const started = now;
   inFlight = true;

@@ -253,3 +253,34 @@ test('scan ui: an AI reading that is a few paise off the printed total gets the 
   assert.match(app.text(app.$('#ocrReview .ocr-msg')), /matches the bill total of ₹346/);
   assert.deepEqual(app.errors, []);
 });
+
+test('scan ui: a failed AI reading says why, and Try AI again re-reads the same photo', async () => {
+  const app = await bootApp(new Map());
+  stubUrls(app);
+  let attempt = 0;
+  const calls = answerWith(app, () => {
+    attempt += 1;
+    return attempt === 1
+      ? { ok: false, status: 429, body: { ok: false, error: 'Too many scans — try again in a minute.' } }
+      : { ok: true, status: 200, body: { ok: true, source: 'ai', items: [{ name: 'Surf N Turf', qty: 1, lineTotal: 360 }], charges: [], billTotal: 360 } };
+  });
+  app.window.__hsPhoto.setDeviceReader(async () => 'PH: 080 41440067\nTIN 28081176093');
+
+  fresh();
+  await app.window.__hsPhoto.read(photo(), null, null);
+
+  const fail = app.$('#ocrReview .ocr-ai-fail');
+  assert.ok(fail, 'the reason stays on screen, not only in a toast');
+  assert.match(app.text(fail), /could not read this photo/i);
+  assert.match(app.text(fail), /Too many scans/);
+  assert.ok(app.$('#btnRetryAi'), 'and there is a way to try again');
+
+  app.$('#btnRetryAi').click();
+  for (let i = 0; i < 40 && calls.length < 2; i += 1) await new Promise(r => setTimeout(r, 25));
+
+  assert.equal(calls.length, 2, 'the same photo was sent again');
+  assert.match(app.text(app.$('#ocrReview .ocr-source')), /AI scanning/i);
+  assert.deepEqual(app.saved().items.map(i => i.name), ['Surf N Turf']);
+  assert.equal(app.$('#ocrReview .ocr-ai-fail'), null, 'the warning goes once AI has read it');
+  assert.deepEqual(app.errors, []);
+});

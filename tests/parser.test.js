@@ -97,3 +97,42 @@ test('split commands', () => {
   assert.deepEqual(a.personIds, ['a', 'b']);
   assert.equal(parseSplitCommand('paneer Rahul aur Priya', people, items).type, 'unknown');
 });
+
+// A real phone photo of THE LOCAL DINERS bill (10-year-old print, small JPEG) that the on-device
+// reader could not make out. Every row it produced was letterhead: the address, the shop's phone
+// and its TIN, priced at ₹41,44,0067 and ₹2,80,81,176.93 — a ₹28-crore "bill".
+const letterheadOnly = `THE LOCAL CINERS
+$2075, 4th Cross, 2no Bioch,
+HRBR Layout .Kaiyan Napar.
+BANGALORE-56C 43
+. PM: 080 41440067
+- VIN: 28081176093
+kh CASH/BILL
+
+TNO Date Tne
+
+HGS es -~ Se = ==
+
+~ 015 06/06/2015 2, zd
+
+Price Qty To: .. R:
+
+33. 0
+170. a0`;
+
+test('a photo the reader could not make out yields no items, not the letterhead', () => {
+  const r = parseBillText(letterheadOnly);
+  assert.deepEqual(r.items, [], 'the address, phone and TIN are not things being bought');
+  assert.equal(r.billTotal, null);
+  assert.ok(r.ignored.length > 0, 'what was dropped is still listed');
+});
+
+test('a phone number or a tax number is never a price', () => {
+  const r = parseBillText('CUCUMBER MINT 170\nPH: 080 41440067\nTIN 28081176093');
+  assert.deepEqual(r.items.map(i => [i.name, i.price]), [['Cucumber Mint', 170]]);
+});
+
+test('an address line is dropped, a shop above the priced lines already was', () => {
+  const r = parseBillText('Hrbr Layout .Kaiyan Napar 250\nVeg Biryani 249');
+  assert.deepEqual(r.items.map(i => i.name), ['Veg Biryani']);
+});

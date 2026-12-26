@@ -189,3 +189,16 @@ test('scan: a file can always be turned into a data URL', async () => {
   assert.equal(bytesOf(url), 200);
   assert.equal(await toDataUrl('data:image/png;base64,AAA'), 'data:image/png;base64,AAA', 'a string is left alone');
 });
+
+// "Try AI again" is a person asking for one scan, not a page scanning in a loop: the cooldown and
+// the per-page count are for the loop, and neither may swallow the retry.
+test('a forced scan ignores the cooldown and the per-page count, but not a scan already running', async () => {
+  const okBody = { ok: true, source: 'ai', items: [{ name: 'Tea', qty: 1, lineTotal: 20 }], charges: [], billTotal: 20 };
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => okBody });
+  const storage = { getItem: () => 'on', setItem: () => {} };
+
+  resetScanGate();
+  assert.equal((await scanWithAI(photo(), { fetchImpl, storage, now: 1000 })).ok, true);
+  assert.equal((await scanWithAI(photo(), { fetchImpl, storage, now: 1100 })).reason, 'cooldown');
+  assert.equal((await scanWithAI(photo(), { fetchImpl, storage, now: 1100, force: true })).ok, true);
+});

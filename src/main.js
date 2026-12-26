@@ -450,6 +450,8 @@ $('#cropRead').addEventListener('click', () => {
 async function runOcr(file, sel, size) {
   const st = $('#ocrStatus');
   const cropped = await cropForPhoto(file, sel, size);
+  lastPhoto = cropped;
+  lastAiFail = null;
 
   if (aiScanOn(window.localStorage)) {
     st.hidden = false; st.textContent = 'Scanning the bill…';
@@ -460,7 +462,9 @@ async function runOcr(file, sel, size) {
       return;
     }
     if (ai.reason !== 'disabled' && ai.reason !== 'busy') {
-      // said once, so nobody is left wondering why the reading took the slow road
+      // kept, not just toasted: a toast disappears, and the person is left looking at a device
+      // reading of a photo the AI could probably have read, with no way to try again
+      lastAiFail = { error: ai.error, reason: ai.reason };
       toast(`${ai.error} Reading the photo on your device instead…`);
     }
   }
@@ -491,8 +495,10 @@ async function runOcr(file, sel, size) {
     } else {
       $('#ocrReview').hidden = false;
       $('#ocrReview').className = 'ocr-review warn';
-      $('#ocrReview').textContent = 'Got the text but no items — edit the lines below and add them by hand.';
-      toast('Got the text but no items — edit it below');
+      $('#ocrReview').innerHTML = '<p class="ocr-msg">That photo could not be read well enough to find any items. '
+        + 'Try a tighter, sharper photo — or type the lines below, or speak them.</p>' + aiFailHtml();
+      wireRetryAI();
+      toast('That photo could not be read — try a sharper one');
     }
   } catch {
     st.hidden = true;
@@ -521,6 +527,8 @@ async function cropForPhoto(file, sel, size) {
 
 // What the last photo produced: which lines belong to it, and where they were read.
 let lastScan = { source: 'device', itemIds: [], chargeIds: [], total: null };
+let lastPhoto = null;   // the cropped photo of the last attempt, for Try AI again
+let lastAiFail = null;  // { error, reason } when the AI attempt failed and the device took over
 
 // A scan is applied to the bill straight away, so the review can edit the real lines rather than
 // a copy that then has to be applied again.
@@ -583,13 +591,43 @@ function reviewMessage(r) {
   return String(r.message || '').replace(/\bmarked below\b/g, 'marked in the bill');
 }
 
+// Why the AI reading did not happen, and the one button that fixes it. The AI reads these photos
+// far better than Tesseract does, so a failed attempt is worth a second try on the same photo —
+// the cooldown and the one-scan gate are bypassed for it (the person asked, once).
+function aiFailHtml() {
+  if (!lastAiFail || !lastPhoto) return '';
+  return `<p class="ocr-ai-fail">AI scanning could not read this photo (${escapeHtml(lastAiFail.error)}) — `
+    + `this bill was read on your device. <button type="button" class="btn btn-ghost btn-small" id="btnRetryAi">Try AI again</button></p>`;
+}
+
+function wireRetryAI() {
+  const btn = $('#btnRetryAi');
+  if (!btn || !lastPhoto) return;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    btn.textContent = 'Asking the AI…';
+    const ai = await scanWithAI(lastPhoto, { force: true });
+    if (ai.ok) {
+      lastAiFail = null;
+      applyScan(ai.review, 'ai');
+      return;
+    }
+    lastAiFail = { error: ai.error, reason: ai.reason };
+    const box = $('#ocrReview');
+    if (box) box.innerHTML = `<p class="ocr-msg">${escapeHtml(currentScanReview().message)}</p>${aiFailHtml()}`;
+    wireRetryAI();
+    toast(ai.error);
+  };
+}
+
 function showScanReview() {
   const box = $('#ocrReview');
   const r = currentScanReview();
   if (!r.count && !r.charges.length) {
     box.hidden = false;
     box.className = 'ocr-review warn';
-    box.textContent = r.message;
+    box.innerHTML = `<p class="ocr-msg">${escapeHtml(r.message)}</p>${aiFailHtml()}`;
+    wireRetryAI();
     return;
   }
   box.hidden = false;
@@ -598,10 +636,12 @@ function showScanReview() {
     <p class="ocr-source">${escapeHtml(scanSourceLabel(r.source))}</p>
     <p class="ocr-msg">${escapeHtml(reviewMessage(r))}</p>
     ${r.note ? `<p class="ocr-note">${escapeHtml(r.note)}</p>` : ''}
+    ${aiFailHtml()}
     <ul class="ocr-lines"></ul>
     <ul class="ocr-charges"></ul>
     <p class="ocr-sum">${r.count} ${r.count === 1 ? 'line' : 'lines'} · items ${inr(r.itemsSum)}${r.charges.length ? ` · charges ${inr(r.chargesSum)}` : ''} · together ${inr(r.sum)}${r.total == null ? '' : ` · printed total ${inr(r.total)}`}</p>
     <p class="ocr-foot"><button type="button" class="btn btn-ghost btn-small" id="btnNewFromScan">Start new bill</button></p>`;
+  wireRetryAI();
 
   const ul = box.querySelector('.ocr-lines');
   r.rows.forEach(row => {
