@@ -167,3 +167,17 @@ test('scan: the prompt asks for one JSON object and forbids inventing numbers', 
   assert.match(scanSourceLabel('ai'), /AI scanning/);
   assert.match(scanSourceLabel('device'), /on your device/);
 });
+
+// The AI path had the same bug the saved-data repair had: a round-off printed negative lost its
+// sign on the way in, which then added ₹0.50 to a bill that rounded down.
+test('scan answer: a negative round-off keeps its sign, a discount still always takes money off', () => {
+  const one = (label, amount) => validateScan(JSON.stringify({
+    items: [{ name: 'Thali', qty: 1, lineTotal: 200 }],
+    charges: [{ label, amount }],
+    billTotal: 200,
+  }));
+  assert.equal(one('Round Off', -0.5).charges[0].amount, -0.5);
+  assert.equal(one('Round Off', 0.5).charges[0].amount, 0.5, 'a positive round-off stays positive');
+  assert.equal(one('Discount', 50).charges[0].amount, -50, 'a discount is always negative');
+  assert.equal(one('CGST 9%', 18).charges[0].amount, 18, 'a tax is always positive');
+});

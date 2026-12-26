@@ -214,3 +214,42 @@ test('scan ui: a photo that cannot be read is refused before the crop step, by n
   assert.equal(app.$('#cropModal').hidden, false, 'a real photo goes on to the crop step');
   assert.deepEqual(app.errors, []);
 });
+
+test('scan ui: a second AI reading replaces the bill instead of adding to the first', async () => {
+  const app = await bootApp(new Map());
+  stubUrls(app);
+  let round = 0;
+  answerWith(app, () => {
+    round += 1;
+    return round === 1
+      ? { ok: true, status: 200, body: { ok: true, source: 'ai', items: [{ name: 'Masala Dosa', qty: 2, lineTotal: 538 }, { name: 'Filter Coffee', qty: 1, lineTotal: 40 }], charges: [], billTotal: 578, problems: [] } }
+      : { ok: true, status: 200, body: { ok: true, source: 'ai', items: [{ name: 'Butter Naan', qty: 3, lineTotal: 150 }], charges: [], billTotal: 150, problems: [] } };
+  });
+
+  fresh();
+  await app.window.__hsPhoto.read(photo(), null, null);
+  assert.deepEqual(app.saved().items.map(i => i.name), ['Masala Dosa', 'Filter Coffee']);
+
+  fresh();
+  await app.window.__hsPhoto.read(photo(), null, null);
+  assert.deepEqual(app.saved().items.map(i => i.name), ['Butter Naan'], 'the first bill is gone, not appended to');
+  assert.equal(app.saved().billTotal, 150);
+  assert.deepEqual(app.errors, []);
+});
+
+test('scan ui: an AI reading that is a few paise off the printed total gets the round-off line', async () => {
+  const app = await bootApp(new Map());
+  stubUrls(app);
+  answerWith(app, { ok: true, status: 200, body: {
+    ok: true, source: 'ai',
+    items: [{ name: 'Panner Masala', qty: 1, lineTotal: 180 }, { name: 'Butter Naan', qty: 3, lineTotal: 150 }],
+    charges: [{ label: 'CGST', amount: 8.25 }, { label: 'SGST', amount: 8.25 }],
+    billTotal: 346, sum: 346.5, difference: -0.5, mismatch: false,
+  } });
+  fresh();
+  await app.window.__hsPhoto.read(photo(), null, null);
+
+  assert.deepEqual(app.saved().extras.map(e => [e.label, e.amount]), [['CGST', 8.25], ['SGST', 8.25], ['Round Off', -0.5]]);
+  assert.match(app.text(app.$('#ocrReview .ocr-msg')), /matches the bill total of ₹346/);
+  assert.deepEqual(app.errors, []);
+});

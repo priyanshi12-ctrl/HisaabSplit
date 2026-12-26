@@ -31,7 +31,7 @@ export const SCAN_PROMPT = [
   '- one entry per printed line that is a thing being bought; name as printed, in Latin letters if the bill is in Latin letters',
   '- qty is a whole number, 1 when the bill does not print one',
   '- lineTotal is the amount printed for that whole line, in rupees, as a number, without the ₹ sign',
-  '- charges are tax, service charge, packing, delivery, discount or round-off lines; a discount is a negative amount',
+  '- charges are tax, service charge, packing, delivery, discount or round-off lines; a discount is a negative amount, and a round-off keeps the sign the bill prints ("Round Off -0.50" is -0.5)',
   '- billTotal is the printed grand total as a number, or null when no total is printed',
   '- never invent items or prices, never add up or correct the numbers: copy what is printed',
   '- read items only from the table between its header row (Item / Price / Qty / Total or similar) and the Sub Total line',
@@ -126,7 +126,11 @@ export function validateScan(raw) {
     const amount = asAmount(source.amount ?? source.value ?? source.total);
     if (!label || amount == null || amount === 0) { dropped += 1; continue; }
     // a discount always takes money off, and anything else always adds — however it was signed
-    charges.push({ label, amount: /\bdiscount\b/i.test(label) ? -Math.abs(amount) : Math.abs(amount) });
+    // a discount always takes money off; a round-off may genuinely be printed negative ("Round Off
+    // -0.50") and is kept as it was read; anything else adds
+    const roundOff = /round\s*off|roundoff/i.test(label);
+    const signed = /\bdiscount\b/i.test(label) ? -Math.abs(amount) : (roundOff ? amount : Math.abs(amount));
+    charges.push({ label, amount: signed });
   }
 
   let billTotal = asAmount(data.billTotal ?? data.total ?? data.grandTotal);

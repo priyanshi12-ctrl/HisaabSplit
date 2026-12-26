@@ -50,7 +50,7 @@ On a purely static host (`dist/` alone) there is no `/api/scan`; the app notices
 
 ## Tests
 
-`npm test` runs `node --test tests/*.test.js` — 238 tests; most are pure logic, and the screen tests drive the real `src/main.js` under jsdom:
+`npm test` runs `node --test tests/*.test.js` — 241 tests; most are pure logic, and the screen tests drive the real `src/main.js` under jsdom:
 
 - `tests/parser.test.js` — 12 tests: Hinglish bill lines, quantities, amounts, spoken prices, people and split commands.
 - `tests/split.test.js` — 14 tests: equal / item-wise / fixed splits, shared items, tax and service charge, bill-total reconciliation, rounding to the paisa, UPI and pay-page link building.

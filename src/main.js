@@ -533,6 +533,18 @@ function applyScan(review, source) {
     conf: r.lineTotal == null ? 'low' : 'ok',
   }));
   const charges = review.charges.map(c => ({ id: nid(), label: c.label, amount: c.amount }));
+  // a printed total a few paise off the sum is the bill's own round-off — the same rule the
+  // on-device reading applies, so both paths land on the line the paper prints
+  if (review.total != null) {
+    const sum = Math.round((items.reduce((a, i) => a + (i.price == null ? 0 : i.price * i.qty), 0)
+      + charges.reduce((a, c) => a + c.amount, 0)) * 100) / 100;
+    const diff = Math.round((review.total - sum) * 100) / 100;
+    if (diff !== 0 && Math.abs(diff) < 1) charges.push({ id: nid(), label: 'Round Off', amount: diff });
+  }
+  // a new photo is a new bill: the lines and charges from the last one go, exactly as they do on
+  // the device path — otherwise two scans leave two bills tangled together
+  S.items = [];
+  S.extras = [];
   S.items.push(...items);
   S.extras.push(...charges);
   if (review.total != null) S.billTotal = review.total;
