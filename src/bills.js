@@ -1,4 +1,4 @@
-// HisaabSplit — saved bills: a small book of bills kept in this browser.
+// BillBarabar — saved bills: a small book of bills kept in this browser.
 //
 // The bill on screen lives under its own key ('hisaabsplit'), exactly as before; this book is a
 // second key beside it, so adding saved bills cannot lose or overwrite the bill in progress, the

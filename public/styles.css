@@ -1,4 +1,4 @@
-/* HisaabSplit — editorial utility.
+/* BillBarabar — editorial utility.
    Paper surface, ink text, slate hairlines, one terracotta accent. No gradients, no blur, no glow.
    Built at 360 px and widened; every number is tabular so a column of rupees lines up. */
 
@@ -6,36 +6,42 @@
   color-scheme: light;
 
   /* paper + ink */
-  --paper: #faf7f0;
-  --paper-2: #f2ede1;
-  --card: #fffdf8;
-  --ink: #1d1b17;
-  --ink-soft: #55524a;
-  --ink-faint: #6d685f;
+  --paper: #faf9f4;
+  --paper-2: #f1efe6;
+  --card: #ffffff;
+  --ink: #0b1f1e;
+  --ink-soft: #3d5350;
+  --ink-faint: #6a7d79;
 
   /* muted slate hairlines */
-  --line: #d8dad2;
-  --line-2: #c0c3ba;
+  --line: #dbe0d6;
+  --line-2: #c3cabc;
 
   /* one restrained accent: terracotta */
-  --accent: #a9502f;
-  --accent-deep: #8b3f22;
-  --accent-ink: #fffaf5;
-  --accent-text: #93431f;
-  --accent-soft: rgba(169, 80, 47, .08);
-  --accent-ring: rgba(169, 80, 47, .34);
+  --accent: #12766e;
+  --accent-deep: #0d5a54;
+  --accent-ink: #ffffff;
+  --accent-text: #0f635c;
+  --accent-soft: rgba(18, 118, 110, .08);
+  --accent-ring: rgba(18, 118, 110, .34);
+  /* coral: the second voice. Never a button, always a mark — the torn edge, a total, a highlight */
+  --coral: #fe6b5f;
+  --coral-deep: #e4554a;
+  --coral-soft: rgba(254, 107, 95, .13);
+  /* the receipt in the logo is teal on paper, cream on ink */
+  --logo-body: #12766e;
 
   /* status, kept quiet */
-  --green: #3c6750;
-  --green-soft: rgba(60, 103, 80, .10);
-  --red: #9c3324;
-  --red-soft: rgba(156, 51, 36, .09);
+  --green: #12766e;
+  --green-soft: rgba(18, 118, 110, .10);
+  --red: #b3352a;
+  --red-soft: rgba(179, 53, 42, .09);
   --amber: #8a6a1f;
   --amber-soft: rgba(138, 106, 31, .10);
 
   --radius: 12px;
   --radius-sm: 8px;
-  --shadow: 0 1px 2px rgba(29, 27, 23, .05);
+  --shadow: 0 1px 2px rgba(11, 31, 30, .05);
   --ease: cubic-bezier(.2, .8, .25, 1);
   --fast: .14s var(--ease);
   --slow: .22s var(--ease);
@@ -59,7 +65,7 @@ body {
   color: var(--ink);
   background: var(--paper);
   /* a faint ledger grid — paper, not decoration */
-  background-image: radial-gradient(rgba(29, 27, 23, .055) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(11, 31, 30, .055) 1px, transparent 1px);
   background-size: 24px 24px;
   -webkit-font-smoothing: antialiased;
 }
@@ -86,9 +92,10 @@ img, svg { max-width: 100%; }
 }
 .brand { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; color: var(--ink); }
 .logo { flex: 0 0 auto; display: block; overflow: visible; }
-.logo-half { fill: var(--accent); }
-.logo-half-2 { fill: var(--ink); }
-html[data-theme="dark"] .logo-half-2 { fill: var(--ink); }
+.logo-body { fill: var(--logo-body); }
+.logo-bar { fill: var(--coral); }
+.brand-name .bb-1 { color: var(--ink); }
+.brand-name .bb-2 { color: var(--coral); }
 .brand-name { font-family: var(--display); font-weight: 700; font-size: 1.02rem; letter-spacing: -.015em; }
 .brand-name b { font-weight: 800; }
 .nav-link {
@@ -98,6 +105,8 @@ html[data-theme="dark"] .logo-half-2 { fill: var(--ink); }
   border-bottom: 1px solid transparent;
 }
 .nav-link:hover { color: var(--accent-text); border-bottom-color: var(--accent-ring); }
+.nav-links { display: flex; align-items: center; gap: clamp(8px, 2vw, 20px); margin-left: auto; }
+.nav-links .nav-link { margin-left: 0; }
 .theme-toggle {
   display: grid; place-items: center;
   width: 40px; height: 40px;
@@ -465,7 +474,7 @@ html[data-theme="dark"] .cta-bar { background: linear-gradient(to top, var(--car
 .avatar {
   display: inline-grid; place-items: center; flex: 0 0 auto;
   width: 30px; height: 30px; border-radius: 50%;
-  color: #fffdf8; font-weight: 700; font-size: .82rem;
+  color: #ffffff; font-weight: 700; font-size: .82rem;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .10);
 }
 .person-chip .rm {
@@ -665,7 +674,7 @@ html[data-theme="dark"] .cta-bar { background: linear-gradient(to top, var(--car
 .footer-link:hover { color: var(--accent-text); }
 
 /* ---------- dialog + toast ---------- */
-.crop-modal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 14px; background: rgba(29, 27, 23, .55); }
+.crop-modal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 14px; background: rgba(11, 31, 30, .55); }
 .crop-inner { width: min(560px, 100%); max-height: 92vh; overflow: auto; padding: 14px; background: var(--card); border-radius: var(--radius); animation: fadeUp var(--slow) both; }
 .crop-title { font-family: var(--display); font-weight: 700; font-size: .96rem; margin-bottom: 10px; }
 .crop-stage { position: relative; display: inline-block; max-width: 100%; }

@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const patch = read('public/patch.css');
-const html = read('index.html');
+const html = read('app.html');
 const theme = read('public/theme.js');
 
 test('light theme redefines the palette on the root element', () => {

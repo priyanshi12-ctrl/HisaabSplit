@@ -1,31 +1,35 @@
-/* HisaabSplit — override layer. Loaded after styles.css.
+/* BillBarabar — override layer. Loaded after styles.css.
    The light palette is restated explicitly (so the two themes can be read side by side), the dark
    palette lives here, and this is where the few component corrections that came later belong. */
 
 /* ---------- light: paper, ink, slate, terracotta ---------- */
 html[data-theme="light"] {
   color-scheme: light;
-  --paper: #faf7f0;
-  --paper-2: #f2ede1;
-  --card: #fffdf8;
-  --ink: #1d1b17;
-  --ink-soft: #55524a;
-  --ink-faint: #6d685f;
-  --line: #d8dad2;
-  --line-2: #c0c3ba;
-  --accent: #a9502f;
-  --accent-deep: #8b3f22;
-  --accent-ink: #fffaf5;
-  --accent-text: #93431f;
-  --accent-soft: rgba(169, 80, 47, .08);
-  --accent-ring: rgba(169, 80, 47, .34);
+  --paper: #faf9f4;
+  --paper-2: #f1efe6;
+  --card: #ffffff;
+  --ink: #0b1f1e;
+  --ink-soft: #3d5350;
+  --ink-faint: #6a7d79;
+  --line: #dbe0d6;
+  --line-2: #c3cabc;
+  --accent: #12766e;
+  --accent-deep: #0d5a54;
+  --accent-ink: #ffffff;
+  --accent-text: #0f635c;
+  --accent-soft: rgba(18, 118, 110, .08);
+  --accent-ring: rgba(18, 118, 110, .34);
+  --coral: #fe6b5f;
+  --coral-deep: #e4554a;
+  --coral-soft: rgba(254, 107, 95, .13);
+  --logo-body: #12766e;
   --brass: #b08a2e;
   --olive: #5c6b4a;
-  --green: #3c6750;
-  --green-soft: rgba(60, 103, 80, .10);
-  --red: #9c3324;
-  --red-soft: rgba(156, 51, 36, .09);
-  --dot: rgba(29, 27, 23, .055);
+  --green: #12766e;
+  --green-soft: rgba(18, 118, 110, .10);
+  --red: #b3352a;
+  --red-soft: rgba(179, 53, 42, .09);
+  --dot: rgba(11, 31, 30, .055);
 }
 html[data-theme="light"] body { background-color: var(--paper); color: var(--ink); }
 html[data-theme="light"] .nav { background: var(--paper); border-bottom-color: var(--line); }
@@ -36,29 +40,33 @@ html[data-theme="light"] .footer { border-top-color: var(--line); }
 /* ---------- dark: the same paper, at night ---------- */
 html[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #16140f;
-  --paper-2: #1e1b14;
-  --card: #201d16;
-  --ink: #f4efe3;
-  --ink-soft: #c2bbab;
-  --ink-faint: #948d7e;
-  --line: #322e25;
-  --line-2: #474135;
-  --accent: #c9714b;
-  --accent-deep: #d98459;
-  --accent-ink: #1a1208;
-  --accent-text: #dd8b62;
-  --accent-soft: rgba(201, 113, 75, .14);
-  --accent-ring: rgba(201, 113, 75, .42);
+  --paper: #0b1f1e;
+  --paper-2: #0f2a27;
+  --card: #123330;
+  --ink: #f7f5ec;
+  --ink-soft: #b9c8c4;
+  --ink-faint: #8c9d99;
+  --line: #1d3c39;
+  --line-2: #2a4d49;
+  --accent: #2f9d92;
+  --accent-deep: #3fb3a6;
+  --accent-ink: #04211f;
+  --accent-text: #59c3b6;
+  --accent-soft: rgba(47, 157, 146, .14);
+  --accent-ring: rgba(47, 157, 146, .42);
+  --coral: #ff7c70;
+  --coral-deep: #ff9188;
+  --coral-soft: rgba(255, 124, 112, .16);
+  --logo-body: #f7f5ec;
   --brass: #c9a24a;
   --olive: #8f9b6d;
-  --green: #86bd9a;
-  --green-soft: rgba(134, 189, 154, .12);
-  --red: #e8907f;
-  --red-soft: rgba(232, 144, 127, .12);
-  --amber: #d3ae5e;
-  --amber-soft: rgba(211, 174, 94, .12);
-  --dot: rgba(244, 239, 227, .05);
+  --green: #5cc4a8;
+  --green-soft: rgba(92, 196, 168, .12);
+  --red: #ff8a7d;
+  --red-soft: rgba(255, 138, 125, .12);
+  --amber: #d9b463;
+  --amber-soft: rgba(217, 180, 99, .12);
+  --dot: rgba(247, 245, 236, .05);
 }
 html[data-theme="dark"] body { background-color: var(--paper); color: var(--ink); }
 html[data-theme="dark"] .nav { background: var(--paper); }

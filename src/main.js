@@ -1,4 +1,4 @@
-// HisaabSplit — main app
+// BillBarabar — main app
 import { parseBillText, parseSpokenItems, parsePeopleCommand, parseSplitCommand } from './parser.js';
 import { computeSplit, itemsSum, itemTotal, inr } from './split.js';
 import { UPI_RE, whatsappUrl } from './upi.js';

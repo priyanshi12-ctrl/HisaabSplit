@@ -1,4 +1,4 @@
-// HisaabSplit — split computation and settlement. Pure functions, tested in tests/.
+// BillBarabar — split computation and settlement. Pure functions, tested in tests/.
 // All money maths is done in integer paise, so per-person shares always add up
 // to the exact bill total — including shared items, taxes, service charge and rounding.
 

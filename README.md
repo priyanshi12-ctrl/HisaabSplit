@@ -1,8 +1,11 @@
-# HisaabSplit
+# BillBarabar
 
-Split any bill and settle up over UPI, with no login.
+Split any bill, barabar — and settle up over UPI, with no login.
 
-**Live:** [https://hisaab-split-zeta.vercel.app/](https://hisaab-split-zeta.vercel.app/)
+**Live:** [https://billbarabar.vercel.app/](https://billbarabar.vercel.app/) — the landing page.
+The tool itself is at [/app.html](https://billbarabar.vercel.app/app.html).
+
+See [REBRAND.md](REBRAND.md) for the rename, the palette and the photo slots still to fill.
 
 ## Problem
 
@@ -10,7 +13,7 @@ Splitting a shared bill is slow and error-prone: taxes, shared dishes, several p
 
 ## Solution
 
-Scan, speak or type a bill, choose who had what, and HisaabSplit works out each share and who owes whom, with UPI payment links. Bills can be saved and repayments marked.
+Scan, speak or type a bill, choose who had what, and BillBarabar works out each share and who owes whom, with UPI payment links. Bills can be saved and repayments marked.
 
 AI reads bill photos, with on-device OCR as a fallback.
 

@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Pay — HisaabSplit</title>
+<title>Pay — BillBarabar</title>
 <meta name="robots" content="noindex" />
 <style>
-  body { font-family: system-ui, 'Mukta', sans-serif; background: #0b0c08; color: #f1efe4; display: flex; min-height: 100vh; align-items: center; justify-content: center; margin: 0; padding: 20px; box-sizing: border-box; }
-  .card { background: #15160e; border: 1px solid #2a2b1e; border-radius: 16px; padding: 28px 24px; max-width: 380px; width: 100%; text-align: center; }
+  body { font-family: system-ui, 'Mukta', sans-serif; background: #0b1f1e; color: #f7f5ec; display: flex; min-height: 100vh; align-items: center; justify-content: center; margin: 0; padding: 20px; box-sizing: border-box; }
+  .card { background: #123330; border: 1px solid #1d3c39; border-radius: 16px; padding: 28px 24px; max-width: 380px; width: 100%; text-align: center; }
   .brand { font-weight: 800; font-size: 1.05rem; margin-bottom: 18px; }
-  .brand b { color: #e7b72e; }
-  .amt { font-size: 2.6rem; font-weight: 800; color: #e7b72e; line-height: 1.1; }
-  .to { color: #b9b5a1; margin: 8px 0 2px; font-size: 1.05rem; }
+  .brand { font-family: "Bricolage Grotesque", system-ui, sans-serif; }
+  .brand i { font-style: normal; color: #fe6b5f; }
+  .amt { font-size: 2.6rem; font-weight: 800; color: #12766e; line-height: 1.1; }
+  .to { color: #b9c8c4; margin: 8px 0 2px; font-size: 1.05rem; }
   .vpa { color: #8f8b78; font-size: .9rem; margin: 0 0 20px; word-break: break-all; }
-  .btn { display: block; background: #e7b72e; color: #14130a; font-weight: 700; padding: 14px; border-radius: 12px; text-decoration: none; margin-bottom: 16px; font-size: 1.05rem; }
+  .btn { display: block; background: #12766e; color: #14130a; font-weight: 700; padding: 14px; border-radius: 12px; text-decoration: none; margin-bottom: 16px; font-size: 1.05rem; }
   .qr img { border-radius: 8px; background: #fff; padding: 6px; }
   .note { color: #8f8b78; font-size: .85rem; margin-top: 16px; line-height: 1.5; }
   .err { color: #e08e8e; }
@@ -21,7 +22,7 @@
 </head>
 <body>
   <div class="card">
-    <div class="brand">Hisaab<b>Split</b></div>
+    <div class="brand">Bill<i>Barabar</i></div>
     <div id="app"><p class="note">Loading payment…</p></div>
   </div>
 <script>
@@ -45,7 +46,7 @@
     '<p class="vpa">' + esc(pa) + '</p>' +
     '<a class="btn" href="' + esc(upi) + '">Pay with UPI</a>' +
     '<div class="qr" id="qr"></div>' +
-    '<p class="note">Open this page on your phone to pay via GPay, PhonePe, Paytm or any UPI app. Powered by HisaabSplit.</p>';
+    '<p class="note">Open this page on your phone to pay via GPay, PhonePe, Paytm or any UPI app. Powered by BillBarabar.</p>';
   import('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm')
     .then(function (m) { var lib = (m.default && m.default.toDataURL) ? m.default : m; return lib.toDataURL(upi, { margin: 1, width: 200 }); })
     .then(function (u) { document.getElementById('qr').innerHTML = '<img src="' + u + '" alt="UPI QR code" width="200" height="200" />'; })

@@ -5,7 +5,7 @@ export const UPI_RE = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/;
 export function upiLink({ vpa, payee, amount, note }) {
   const params = new URLSearchParams({
     pa: vpa,
-    pn: payee || 'HisaabSplit',
+    pn: payee || 'BillBarabar',
     am: (Math.round(amount * 100) / 100).toFixed(2),
     cu: 'INR',
     tn: (note || 'Bill split').slice(0, 60),
@@ -47,7 +47,7 @@ export function whatsappText({ title, shares, payerVpa, inrFmt, payLinks = {}, s
     t += `\n\nSettle up:\n${settle}`;
   }
   if (payerVpa) t += `\n\nPay to UPI ID: ${payerVpa}`;
-  t += '\n\n— HisaabSplit';
+  t += '\n\n— BillBarabar';
   return t;
 }
 

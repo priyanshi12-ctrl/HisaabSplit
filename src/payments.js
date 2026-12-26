@@ -1,4 +1,4 @@
-// HisaabSplit — repayments against a settlement.
+// BillBarabar — repayments against a settlement.
 //
 // "Who paid the bill?" says who paid the restaurant. This is the other direction: what each
 // person has actually sent the person they owe, in part or in full, and when. The two are

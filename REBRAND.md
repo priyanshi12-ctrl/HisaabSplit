@@ -1,0 +1,125 @@
+# BillBarabar — handoff notes
+
+The app in this folder was **HisaabSplit**. It is now **BillBarabar**, with your logo and your
+palette, and it has a landing page. This file records what changed, what was left alone on
+purpose, and what is still waiting on you.
+
+---
+
+## 1. What is where
+
+| Path | What it is |
+|---|---|
+| `index.html` | **New.** The landing page. This is the home page now. |
+| `app.html` | **The old `index.html`**, untouched in behaviour — the working tool. |
+| `public/landing.css` | **New.** Landing-page styles. Loads after `styles.css` + `patch.css`, so it inherits every token and the whole light/dark switch. |
+| `public/landing.js` | **New.** 60 lines. Moves the phone in "From paper to paid" as you scroll. |
+| `public/logo.svg` | **New.** The mark, rebuilt as vectors from your PNGs. |
+| `public/favicon.svg` | Rebuilt: cream square, teal receipt, coral bars. |
+| `public/*.png` | `favicon-32`, `icon-192`, `icon-512`, `apple-touch-icon`, `og-image` — all regenerated from the new mark. |
+
+`npm run dev` → `/` is the landing page, `/app.html` is the tool.
+`npm run build` emits both pages.
+
+---
+
+## 2. The palette, sampled from your PNGs
+
+| Token | Light | Dark | Where it came from |
+|---|---|---|---|
+| `--paper` | `#faf9f4` | `#0b1f1e` | cream card / ink card |
+| `--ink` | `#0b1f1e` | `#f7f5ec` | the dark card's fill |
+| `--accent` (teal) | `#12766e` | `#2f9d92` | the receipt body |
+| `--coral` (new token) | `#fe6b5f` | `#ff7c70` | the two bars, the word "Barabar" |
+
+Everything is driven by CSS custom properties, so this was a token swap, not a rewrite —
+`public/styles.css` and `public/patch.css` for the app, and the landing page reads the same
+variables. The old terracotta `#a9502f` on `#faf7f0` is gone.
+
+`--coral` is used as a **mark**, never as a button: the torn edge of the logo, the second half of
+the wordmark, warnings, the "your bill next" panel. Buttons stay teal, so there is always one
+obvious thing to press.
+
+---
+
+## 3. The logo
+
+Your PNGs stay the source of truth. The implementation is a 4-line SVG:
+
+```html
+<svg class="logo" viewBox="0 0 64 71" aria-hidden="true">
+  <path class="logo-body" d="M12 11a7 7 0 0 1 7-7h26a7 7 0 0 1 7 7v29l-6.667-6-6.667 6-6.666-6-6.667 6-6.667-6-6.666 6z"/>
+  <rect class="logo-bar" x="12" y="46" width="40" height="7.5" rx="3.75"/>
+  <rect class="logo-bar" x="12" y="59.5" width="40" height="7.5" rx="3.75"/>
+</svg>
+```
+
+`.logo-body` fills with `--logo-body` (teal on cream, cream on ink) and `.logo-bar` with `--coral`,
+so one snippet works on both themes. The wordmark is HTML text — `Bill` in ink, `Barabar` in coral —
+so it stays selectable and searchable.
+
+---
+
+## 4. Landing page: what is on it, and where the claims come from
+
+| Section | Backed by |
+|---|---|
+| Hero receipt — Hotel Annapurna, ₹819, Rahul ₹263 / Priya ₹323 / Aman ₹233 | The app's own `computeSplit()` on the built-in sample. Sum = 819 exactly. Nothing invented. |
+| "Three ways in" — speak, snap, type | `src/ocr.js`, `src/speech.js`, `src/parser.js`; the Hinglish example is a real test fixture |
+| Five steps phone | `src/split.js` → `src/settle.js` → `src/payments.js` / `src/upi.js` |
+| Features grid (8) | paise maths (`split.js` header), item-wise assignees, extras, multiple payers, `upi://` links + QR, WhatsApp summary, `src/bills.js`, PWA shell in `public/sw.js` |
+| "Said plainly" | the real trade-offs: AI scan sends the photo, voice uses the browser's service, payments are marked by hand — the same caveats as `README.md` and `privacy.html` |
+| FAQ (8) | each answer checked against the code before it was written |
+
+**What is deliberately absent:** no star rating, no testimonial wall, no "trusted by N people", no
+clinician-style endorsement, no pricing table. Linea's template invents all of those; this page
+does not. When you have real quotes and real numbers, they go in — not before.
+
+---
+
+## 5. Photos — decided: none
+
+The "Every table, its own maths" band is **drawn, not photographed**: four panels made of a
+gradient, the app's ledger grid, one line icon and a coral hairline. Zero image requests, zero
+licences, and nothing to go stale.
+
+Note for later: a stock search for these slots returned Getty and Dreamstime rights-managed images
+plus editorial photos from news articles — none shippable without a licence. That is why the page
+was built photo-free, and why it can stay that way without looking unfinished. If you ever want a
+photo in one of the four panels, the markup is a plain `div`:
+
+```css
+.place-media { background-image: url(/img/restaurant.jpg); background-size: cover; }
+```
+
+## 6. What was left alone, and why
+
+- **Storage keys are still `hisaabsplit` and `hisaabsplit_bills`.** Renaming them would orphan every
+  saved bill in every existing user's browser. The brand is in the UI; the keys are plumbing.
+- **The repo name and the GitHub URL** still say `HisaabSplit` — that is your call, not mine.
+- **`hisaab-split-zeta.vercel.app`** was replaced with `billbarabar.vercel.app` in the OG/meta tags.
+  Change it if the real domain is different.
+- **`.git` was not copied** into this folder; the working copy is clean of your history.
+
+---
+
+## 7. Checks
+
+```
+npm test    → 256 pass, 0 fail
+npm run build → dist/index.html 23.6 kB, dist/app.html 22.3 kB (multi-page, both emitted)
+```
+
+Two test files were retargeted because the tool moved page:
+`tests/helpers/dom.js` and `tests/theme.test.js` now read `app.html` instead of `index.html`.
+That is the only change to the test suite.
+
+---
+
+## 8. Still to do
+
+- [x] Photos — no photographs, by choice; the four panels are drawn
+- [ ] Real domain, if not `billbarabar.vercel.app`
+- [ ] Real reviews/testimonials, if you want a proof section — I'll build it around whatever you supply
+- [ ] Decide whether the repo gets renamed to match
+- [ ] Deploy

@@ -282,7 +282,7 @@ test('fix 3 — screen: before anyone paid everybody can say who paid, and nobod
   assert.deepEqual(linksShown(app).filter(h => /upi:|pay\.html/.test(h)), [], 'no pay link before it is known who paid');
   assert.equal(linksShown(app).filter(h => /wa\.me/.test(h)).length, 1, 'the only WhatsApp link is the one that shares the summary');
   assert.doesNotMatch(summaryWhatsappText(app), /Pay:|pay\.html/);
-  assert.match(summaryWhatsappText(app), /Hotel Annapurna — split summary\nRahul: ₹273\nPriya: ₹273\nAman: ₹273\n\nWho paid\? Enter what each person paid under “Who paid\?” below\.\n\n— HisaabSplit$/);
+  assert.match(summaryWhatsappText(app), /Hotel Annapurna — split summary\nRahul: ₹273\nPriya: ₹273\nAman: ₹273\n\nWho paid\? Enter what each person paid under “Who paid\?” below\.\n\n— BillBarabar$/);
   // the way out of "nobody has said who paid": one row per person, each with an amount box and a "paid full bill" button
   assert.equal(app.$('#settleWrap').hidden, false);
   assert.equal(paidRows(app).length, 3);
@@ -371,7 +371,7 @@ test('fix 3 — screen: amounts paid entered -> settlement only, each with its o
   assert.equal(app.$('#upiSetup').hidden, true);
   assert.deepEqual(linksShown(app).filter(h => /^upi:|pay\.html/.test(h)), [], 'no pay link until the receiver has his own UPI ID');
   let t = summaryWhatsappText(app);
-  assert.match(t, /Settle up:\nPriya pays Rahul ₹273\nAman pays Rahul ₹273\n\n— HisaabSplit$/);
+  assert.match(t, /Settle up:\nPriya pays Rahul ₹273\nAman pays Rahul ₹273\n\n— BillBarabar$/);
   assert.doesNotMatch(t, /pay\.html/);
   // one UPI ID box per person — each is that person's own
   const boxes = app.$$('#whoPaid .paid-upi');
@@ -884,8 +884,8 @@ test('fix 4 — a receiver with no UPI ID gets a prompt to add it, and no link',
   assert.equal(m.transfers[0].payee, 'Rahul');
   assert.doesNotMatch(summaryText(m), /pay\.html/);
   assert.match(transferMessage(m.transfers[0], 'Dinner'), /^Priya, please pay ₹50 to Rahul for Dinner\./);
-  assert.match(shareMessage({ person: PRIYA, amount: 273, payUrl: null }, 'Dinner'), /^Priya, your share for Dinner is ₹273\.\n— HisaabSplit$/);
-  assert.match(shareMessage({ person: PRIYA, amount: 273, payUrl: 'https://x.test/pay.html?pa=r&pn=Rahul&am=273.00', payee: 'Rahul' }, 'Dinner'), /^Priya, your share for Dinner is ₹273\.\nPay here \(to Rahul\): https:\/\/x\.test\/pay\.html\?pa=r&pn=Rahul&am=273\.00\n— HisaabSplit$/);
+  assert.match(shareMessage({ person: PRIYA, amount: 273, payUrl: null }, 'Dinner'), /^Priya, your share for Dinner is ₹273\.\n— BillBarabar$/);
+  assert.match(shareMessage({ person: PRIYA, amount: 273, payUrl: 'https://x.test/pay.html?pa=r&pn=Rahul&am=273.00', payee: 'Rahul' }, 'Dinner'), /^Priya, your share for Dinner is ₹273\.\nPay here \(to Rahul\): https:\/\/x\.test\/pay\.html\?pa=r&pn=Rahul&am=273\.00\n— BillBarabar$/);
 });
 
 onOriginal('UPI payee was the bill title, not the receiver\'s name', `

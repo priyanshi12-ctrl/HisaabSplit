@@ -1,4 +1,4 @@
-// HisaabSplit — what happens after the split: who paid what, and who should pay whom.
+// BillBarabar — what happens after the split: who paid what, and who should pay whom.
 // Pure functions, tested in tests/. Money maths is in integer paise so the paid
 // amounts are always compared with the bill total exactly.
 

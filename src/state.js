@@ -1,4 +1,4 @@
-// HisaabSplit — saved bill state: shape, loading from localStorage, saving.
+// BillBarabar — saved bill state: shape, loading from localStorage, saving.
 // Pure except for the storage object passed in, so it is tested without a browser.
 
 import { makeId, repairIds } from './ids.js';

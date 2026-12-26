@@ -1,4 +1,4 @@
-// HisaabSplit — what the summary screen shows. Pure, so every rule is unit-tested.
+// BillBarabar — what the summary screen shows. Pure, so every rule is unit-tested.
 //
 // Three states of the result screen:
 //   A. nobody has entered what they paid  -> list each share and ask "who paid?". Nobody is
@@ -276,11 +276,11 @@ export function upiOwnerOf(shares, state, vpa) {
 export function summaryText(model) {
   const { title, lines } = model.summary;
   const head = `${title} — split summary\n${lines.join('\n')}`;
-  if (model.phase === 'ask') return `${head}\n\n${model.summary.question}\n\n— HisaabSplit`;
-  if (model.phase === 'blocked') return `${head}\n\n${model.summary.question}\n\n— HisaabSplit`;
-  if (model.summary.even) return `${head}\n\nAmounts paid match the bill total of ${inr(model.total)} — everyone has paid their share. Nothing to settle.\n\n— HisaabSplit`;
+  if (model.phase === 'ask') return `${head}\n\n${model.summary.question}\n\n— BillBarabar`;
+  if (model.phase === 'blocked') return `${head}\n\n${model.summary.question}\n\n— BillBarabar`;
+  if (model.summary.even) return `${head}\n\nAmounts paid match the bill total of ${inr(model.total)} — everyone has paid their share. Nothing to settle.\n\n— BillBarabar`;
   // every settlement payment has been marked as paid by hand: there is nothing left to ask for
-  if (model.summary.repaidAll) return `${head}\n\nEvery settlement payment has been marked as paid — nothing is left to send.\n\n— HisaabSplit`;
+  if (model.summary.repaidAll) return `${head}\n\nEvery settlement payment has been marked as paid — nothing is left to send.\n\n— BillBarabar`;
   // settlement: the shares for reference, then only the transfers to make, each with its own link
   return whatsappText({ title, shares: model.summary.shares, payerVpa: null, inrFmt: inr, settleLines: model.summary.settleLines });
 }
@@ -298,17 +298,17 @@ export function payeeNameOf(link) {
 // the message is only the share itself.
 export function shareMessage(card, title, inrFmt = inr) {
   const who = `${card.person.name}, your share for ${title} is ${inrFmt(card.amount)}.`;
-  if (!card.payUrl) return `${who}\n— HisaabSplit`;
+  if (!card.payUrl) return `${who}\n— BillBarabar`;
   const payee = card.payee || payeeNameOf(card.payUrl);
-  return `${who}\nPay here (to ${payee}): ${card.payUrl}\n— HisaabSplit`;
+  return `${who}\nPay here (to ${payee}): ${card.payUrl}\n— BillBarabar`;
 }
 
 // The one-person WhatsApp text for a settlement transfer. It only ever carries the
 // link of that transfer, so the payer is asked once, to the right person.
 export function transferMessage(t, title, inrFmt = inr) {
   const who = `${t.from.name}, please pay ${inrFmt(t.amount)} to ${t.to.name} for ${title}.`;
-  if (!t.payUrl) return `${who}\n— HisaabSplit`;
-  return `${who}\nPay here (to ${t.to.name}): ${t.payUrl}\n— HisaabSplit`;
+  if (!t.payUrl) return `${who}\n— BillBarabar`;
+  return `${who}\nPay here (to ${t.to.name}): ${t.payUrl}\n— BillBarabar`;
 }
 
 // A price typed into a box: a non-negative number, or null when it is negative or not a number.

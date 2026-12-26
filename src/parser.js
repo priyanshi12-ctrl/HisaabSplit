@@ -1,4 +1,4 @@
-// HisaabSplit — Hinglish bill & command parser. Deterministic, no API.
+// BillBarabar — Hinglish bill & command parser. Deterministic, no API.
 //
 // Price model: on Indian bills the number printed on a line ("2 Paneer Tikka 240")
 // is the LINE TOTAL. Items always store the UNIT price — line total / qty — so

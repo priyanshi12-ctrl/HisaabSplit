@@ -1,6 +1,6 @@
 {
-  "name": "HisaabSplit",
-  "short_name": "HisaabSplit",
+  "name": "BillBarabar",
+  "short_name": "BillBarabar",
   "description": "Split any bill by photo, text or voice. Hinglish bill splitter with UPI links.",
   "start_url": "/",
   "display": "standalone",

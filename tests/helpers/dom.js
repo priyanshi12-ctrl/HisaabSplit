@@ -10,7 +10,7 @@ let loads = 0;
 
 export async function bootApp(store = new Map(), { saved } = {}) {
   if (saved !== undefined) store.set('hisaabsplit', typeof saved === 'string' ? saved : JSON.stringify(saved));
-  const html = readFileSync(ROOT + '/index.html', 'utf8');
+  const html = readFileSync(ROOT + '/app.html', 'utf8');
   const dom = new JSDOM(html, { url: 'https://hisaabsplit.test/', pretendToBeVisual: true });
   const { window } = dom;
   const { document } = window;
