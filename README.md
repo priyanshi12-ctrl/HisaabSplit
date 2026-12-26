@@ -2,7 +2,7 @@
 
 Split any bill by photo, text or voice — and send everyone their UPI payment link.
 
-**Live:** (https://hisaab-split-zeta.vercel.app/)
+**Live:** https://hisaab-split-zeta.vercel.app/
 
 ## Problem
 
