@@ -4,6 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script>try{var hsT=localStorage.getItem("hs-theme");if(hsT==="light"||hsT==="dark"){document.documentElement.setAttribute("data-theme",hsT)}else{document.documentElement.setAttribute("data-theme","light")}}catch(e){}</script>
+  <script>
+  /* The hero receipt animates itself in. This flag hides its parts before the first paint, so
+     nothing flashes; if the animation never runs, the timer below shows everything anyway. */
+  try {
+    if (!window.matchMedia || !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.className += ' rc-anim';
+      setTimeout(function () {
+        if (!document.documentElement.classList.contains('rc-done')) {
+          document.documentElement.classList.remove('rc-anim');
+        }
+      }, 3000);
+    }
+  } catch (e) {}
+  </script>
   <title>BillBarabar — split the bill, barabar</title>
   <meta name="description" content="Snap, say or type any bill. BillBarabar works out exactly what each person owes — to the paisa — and opens a UPI link for everyone who has to pay. No login. Bills stay on your phone." />
   <meta property="og:title" content="BillBarabar — split the bill, barabar" />
@@ -35,8 +49,10 @@
 
 <header class="nav">
   <a class="brand" href="/" aria-label="BillBarabar — home">
-    <svg class="logo" viewBox="12 4 40 36" width="23" height="21" aria-hidden="true" focusable="false">
+    <svg class="logo" viewBox="0 0 64 71" width="24" height="27" aria-hidden="true" focusable="false">
       <path class="logo-body" d="M12 11a7 7 0 0 1 7-7h26a7 7 0 0 1 7 7v29l-6.667-6-6.667 6-6.666-6-6.667 6-6.667-6-6.666 6z"/>
+      <rect class="logo-bar" x="12" y="46" width="40" height="7.5" rx="3.75"/>
+      <rect class="logo-bar" x="12" y="59.5" width="40" height="7.5" rx="3.75"/>
     </svg>
     <span class="brand-name"><span class="bb-1">Bill</span><span class="bb-2">Barabar</span></span>
   </a>
@@ -75,7 +91,7 @@
 
     <!-- the product, not a screenshot: this receipt is HTML -->
     <div class="hero-stage" aria-label="A real bill from the built-in samples, split three ways">
-      <div class="paper">
+      <div class="paper" id="heroReceipt">
         <div class="paper-head">
           <span class="paper-shop">Hotel Annapurna</span>
           <span class="paper-meta">Table 4 · 21/12/26</span>
@@ -419,8 +435,10 @@
 <footer class="footer">
   <div class="footer-inner">
     <a class="brand" href="/" aria-label="BillBarabar — home">
-      <svg class="logo" viewBox="12 4 40 36" width="19" height="17" aria-hidden="true" focusable="false">
+      <svg class="logo" viewBox="0 0 64 71" width="20" height="22" aria-hidden="true" focusable="false">
       <path class="logo-body" d="M12 11a7 7 0 0 1 7-7h26a7 7 0 0 1 7 7v29l-6.667-6-6.667 6-6.666-6-6.667 6-6.667-6-6.666 6z"/>
+      <rect class="logo-bar" x="12" y="46" width="40" height="7.5" rx="3.75"/>
+      <rect class="logo-bar" x="12" y="59.5" width="40" height="7.5" rx="3.75"/>
     </svg>
       <span class="brand-name"><span class="bb-1">Bill</span><span class="bb-2">Barabar</span></span>
     </a>

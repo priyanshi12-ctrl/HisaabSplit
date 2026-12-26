@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="BillBarabar">
   <rect width="32" height="32" rx="7" fill="#faf9f4"/>
-  <g transform="translate(5.2 5.2) scale(0.54)">
+  <g transform="translate(4.6 4.2) scale(0.357)">
     <path d="M12 11a7 7 0 0 1 7-7h26a7 7 0 0 1 7 7v29l-6.667-6-6.667 6-6.666-6-6.667 6-6.667-6-6.666 6z" fill="#12766e"/>
+    <rect x="12" y="46" width="40" height="7.5" rx="3.75" fill="#fe6b5f"/>
+    <rect x="12" y="59.5" width="40" height="7.5" rx="3.75" fill="#fe6b5f"/>
   </g>
 </svg>

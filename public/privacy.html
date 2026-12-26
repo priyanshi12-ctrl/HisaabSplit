@@ -32,6 +32,7 @@
   header.top { display: flex; align-items: center; gap: 11px; padding: 26px 0 18px; border-bottom: 1px solid var(--line); }
   .mark { display: block; flex: 0 0 auto; }
   .mark .logo-body { fill: var(--logo-body); }
+  .mark .logo-bar { fill: var(--coral); }
   .name { font-family: "Bricolage Grotesque", "Mukta", system-ui, sans-serif; font-size: 1.1rem; font-weight: 700; letter-spacing: -.02em; }
   .name i { font-style: normal; color: var(--coral); }
   h1 { font-family: "Bricolage Grotesque", "Mukta", system-ui, sans-serif; font-size: clamp(1.8rem, 5vw, 2.5rem); letter-spacing: -.03em; line-height: 1.08; margin: 34px 0 8px; }
@@ -55,8 +56,10 @@
 <div class="wrap">
 
   <header class="top">
-    <svg class="mark" viewBox="12 4 40 36" width="23" height="21" aria-hidden="true" focusable="false">
+    <svg class="mark" viewBox="0 0 64 71" width="24" height="27" aria-hidden="true" focusable="false">
       <path class="logo-body" d="M12 11a7 7 0 0 1 7-7h26a7 7 0 0 1 7 7v29l-6.667-6-6.667 6-6.666-6-6.667 6-6.667-6-6.666 6z"/>
+      <rect class="logo-bar" x="12" y="46" width="40" height="7.5" rx="3.75"/>
+      <rect class="logo-bar" x="12" y="59.5" width="40" height="7.5" rx="3.75"/>
     </svg>
     <div class="name">Bill<i>Barabar</i></div>
   </header>

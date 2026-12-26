@@ -52,3 +52,97 @@
   window.addEventListener('resize', onScroll, { passive: true });
   read();
 })();
+
+// ---------------------------------------------------------------------------------------------
+// The hero receipt: a bill being read, then split.
+// The parts are hidden before the first paint by the flag `rc-anim` (set in the page head, so
+// nothing flashes). Here they arrive in order — the card, the shop, each line with its amount
+// counting up, the total, then the three shares and the tick. When it is done the flag comes off
+// and the card is ordinary CSS again, which also re-enables the hover lift.
+// ---------------------------------------------------------------------------------------------
+(function () {
+  'use strict';
+
+  var paper = document.getElementById('heroReceipt');
+  if (!paper) return;
+
+  var root = document.documentElement;
+  if (!root.classList.contains('rc-anim')) return;      // reduced motion, or already skipped
+
+  var head = paper.querySelector('.paper-head');
+  var lines = [].slice.call(paper.querySelectorAll('.paper-lines li'));
+  var totalRow = paper.querySelector('.paper-total');
+  var totalEl = paper.querySelector('.paper-total b');
+  var split = paper.querySelector('.paper-split');
+  var label = paper.querySelector('.ps-label');
+  var rows = [].slice.call(paper.querySelectorAll('.ps-row'));
+  var sum = paper.querySelector('.ps-sum');
+  var tag = document.querySelector('.hero-stage .stage-tag');
+
+  // read the real figures off the page, then start every one of them at zero
+  function digits(text) { return Number(String(text).replace(/[^\d.]/g, '')) || 0; }
+  function zero(el) {
+    if (!el) return 0;
+    var to = digits(el.textContent);
+    el.textContent = '₹0';
+    return to;
+  }
+  var lineTo = lines.map(function (li) { return zero(li.querySelector('.p')); });
+  var totalTo = zero(totalEl);
+  var rowTo = rows.map(function (r) { return zero(r.querySelector('b')); });
+
+  function count(el, to, ms, delay) {
+    if (!el) return;
+    window.setTimeout(function () {
+      var start = null;
+      function frame(now) {
+        if (start === null) start = now;
+        var p = Math.min(1, (now - start) / ms);
+        var eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = '₹' + Math.round(to * eased).toLocaleString('en-IN');
+        if (p < 1) window.requestAnimationFrame(frame);
+        else el.textContent = '₹' + to.toLocaleString('en-IN');
+      }
+      window.requestAnimationFrame(frame);
+    }, delay);
+  }
+
+  function show(el, delay) {
+    if (!el) return;
+    window.setTimeout(function () { el.classList.add('in'); }, delay);
+  }
+
+  // the beat sheet — everything is relative to the card landing
+  show(paper, 40);
+  show(head, 420);
+
+  lines.forEach(function (li, i) {
+    var at = 520 + i * 95;
+    show(li, at);
+    count(li.querySelector('.p'), lineTo[i], 380, at);
+  });
+
+  show(totalRow, 1040);
+  count(totalEl, totalTo, 620, 1060);
+  window.setTimeout(function () {
+    if (totalEl) totalEl.classList.add('pop');
+  }, 1700);
+
+  show(split, 1460);
+  show(label, 1560);
+  rows.forEach(function (row, i) {
+    var at = 1640 + i * 120;
+    show(row, at);
+    count(row.querySelector('b'), rowTo[i], 360, at);
+  });
+
+  show(sum, 2060);
+  show(tag, 2200);
+
+  // hand the card back to plain CSS, complete
+  window.setTimeout(function () {
+    root.classList.add('rc-done');
+    root.classList.remove('rc-anim');
+    if (totalEl) totalEl.classList.remove('pop');
+  }, 2700);
+})();

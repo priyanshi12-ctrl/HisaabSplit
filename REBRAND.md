@@ -152,7 +152,37 @@ Red that is *left*, on purpose, because it carries meaning: the "Barabar" wordma
 initial on the middle person's avatar, the coral "!" circles in the "Said plainly" list, and the
 coral "+" on "Your bill next".
 
-## 10. Still to do
+## 10. Round four — the logo back, and a hero that moves
+
+**The logo is whole again.** The two coral bars are back in every small mark — nav on both pages,
+the footer, `privacy.html`, the favicon and the app icons — at `viewBox="0 0 64 71"`. The misread
+in round three was mine: the "red dashes" were the ornament I had added to the place panels and the
+eyebrow, not your logo. Only that ornament is gone now.
+
+**The hero receipt animates.** It is the one piece of the page that shows the product working, so it
+now plays its own story once, in about 2.7 seconds:
+
+| Beat | What happens |
+|---|---|
+| 0.0 s | the card lands: fades up from below, settles its −0.6° tilt |
+| 0.4 s | the shop name and table line fade in |
+| 0.5–0.9 s | the five bill lines arrive one at a time, each amount counting up from ₹0 |
+| 1.0 s | the total counts up to ₹819, then gives one small kick as it lands |
+| 1.5–1.9 s | the shares settle underneath — Vidyut, Mohor, Atharva, counting up in turn |
+| 2.1 s | the tick line: "Adds up to ₹819, exactly" |
+| 2.2 s | the "adds up to the last paisa" tag slides in from below |
+
+After that the flag comes off and the card is ordinary CSS again, so it also lifts slightly under
+the pointer.
+
+Implementation, since it matters later: an inline script in the head sets `rc-anim` on `<html>`
+before the first paint, which hides the parts (no flash). `landing.js` reveals them in order and
+removes the flag. If the script never runs, a 3 s timer in the head shows everything anyway, and
+`prefers-reduced-motion: reduce` skips the whole thing — the card is simply complete from the
+first frame. The figures are read off the page and counted back to their exact values, so the
+animation can never leave a wrong number behind.
+
+## 11. Still to do
 
 - [x] Photos — no photographs, by choice; the four panels are drawn
 - [ ] Real domain, if not `billbarabar.vercel.app`

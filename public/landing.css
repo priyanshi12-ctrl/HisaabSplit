@@ -112,6 +112,7 @@ body.landing {
 /* ---------- the receipt card ---------- */
 .hero-stage { position: relative; }
 .paper {
+  transition: transform .38s var(--ease), box-shadow .38s var(--ease);
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -495,3 +496,68 @@ html[data-theme="dark"] .h-ic.h-warn { color: #ff9e94; }
 
 @media (max-width: 960px) { .place-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .place-grid { grid-template-columns: 1fr; } }
+
+/* ---------- the hero receipt, animated ----------
+   A bill being read and then split: the card lands, the lines arrive one at a time with their
+   amounts counting up, the total lands, and the shares settle underneath. The flag `rc-anim` on
+   <html> (set by the inline script in the head) hides the parts before the first paint;
+   landing.js fills them in and then removes the flag, so the finished card is plain CSS again.
+   No flag, no JS, or reduced motion: the card is simply there, complete. */
+html.rc-anim .paper { opacity: 0; transform: rotate(-.6deg) translateY(18px) scale(.985); }
+html.rc-anim .paper.in {
+  opacity: 1; transform: rotate(-.6deg) translateY(0) scale(1);
+  transition: opacity .55s var(--ease), transform .7s var(--ease);
+}
+
+html.rc-anim .paper-head,
+html.rc-anim .paper-lines li,
+html.rc-anim .paper-total,
+html.rc-anim .ps-label,
+html.rc-anim .ps-row,
+html.rc-anim .ps-sum,
+html.rc-anim .stage-tag { opacity: 0; }
+html.rc-anim .paper-head,
+html.rc-anim .paper-lines li,
+html.rc-anim .paper-total { transform: translateY(7px); }
+html.rc-anim .ps-label,
+html.rc-anim .ps-row,
+html.rc-anim .ps-sum { transform: translateY(6px); }
+html.rc-anim .stage-tag { transform: translateY(12px) scale(.9); }
+
+html.rc-anim .paper-head.in,
+html.rc-anim .paper-lines li.in,
+html.rc-anim .paper-total.in,
+html.rc-anim .ps-label.in,
+html.rc-anim .ps-row.in,
+html.rc-anim .ps-sum.in,
+html.rc-anim .stage-tag.in {
+  opacity: 1; transform: none;
+  transition: opacity .45s var(--ease), transform .5s var(--ease);
+}
+
+/* the total gives a small kick when it lands */
+.paper-total b.pop { animation: total-pop .5s var(--ease); }
+@keyframes total-pop {
+  0% { transform: scale(1); }
+  38% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+.paper-total b { display: inline-block; }
+
+/* once the card has arrived, it lifts a little under the pointer */
+.hero-stage:hover .paper { transform: rotate(-.6deg) translateY(-3px); box-shadow: 0 2px 4px rgba(11, 31, 30, .06), 0 30px 70px -28px rgba(11, 31, 30, .42); }
+.hero-stage:hover .stage-tag { transform: translateY(-2px); }
+.stage-tag { transition: transform .38s var(--ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  html.rc-anim .paper,
+  html.rc-anim .paper-head,
+  html.rc-anim .paper-lines li,
+  html.rc-anim .paper-total,
+  html.rc-anim .paper-split,
+  html.rc-anim .ps-label,
+  html.rc-anim .ps-row,
+  html.rc-anim .ps-sum,
+  html.rc-anim .stage-tag { opacity: 1; transform: none; }
+  .hero-stage:hover .paper { transform: rotate(-.6deg); }
+}
