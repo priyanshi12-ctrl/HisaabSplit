@@ -131,7 +131,28 @@ That is the only change to the test suite.
 `tests/regressions.test.js` was updated with the new sample names — those five tests read the
 restaurant sample and assert on its people. 256 pass, 0 fail.
 
-## 9. Still to do
+## 9. Round three — after the first deploy, from the live site
+
+| Seen on the live site | Fixed |
+|---|---|
+| "Rahul, Priya aur Aman" under the Name field, and R / P / A in the empty state | Both were hard-coded outside `samples.js` — the hint is in `app.html`, the ghost initials are a template string in `renderPeople()` in `src/main.js`. Now "Vidyut, Mohor aur Atharva" and V / M / A. |
+| Coral dots scattered about | Two different things, both gone: the two decorative coral bars I had added to each of the four place panels, the coral dot in the hero eyebrow and the coral dot on the "Say it" card (all pure ornament, no meaning). **And the logo's two coral bars themselves, at small sizes** — see below. |
+
+**The rule I applied to the mark.** The full lockup — receipt *plus* the two coral bars — is
+your logo, and it is kept wherever the mark is large enough to read as one drawing: the closing
+section of the landing page, `logo.svg`, and `og-image.png`. Everywhere the mark is small (nav on
+both pages, the footer, the favicon and the app icons) it is now **the receipt alone**. At 20–26 px
+the bars were separating from the receipt and reading as two stray red dashes on every page and in
+every browser tab — which is the thing you kept seeing.
+
+That is one line per place to reverse: put the two `<rect class="logo-bar">` back inside the
+`<svg class="logo">` and set `viewBox="0 0 64 71"`.
+
+Red that is *left*, on purpose, because it carries meaning: the "Barabar" wordmark, the coral
+initial on the middle person's avatar, the coral "!" circles in the "Said plainly" list, and the
+coral "+" on "Your bill next".
+
+## 10. Still to do
 
 - [x] Photos — no photographs, by choice; the four panels are drawn
 - [ ] Real domain, if not `billbarabar.vercel.app`

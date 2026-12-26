@@ -870,7 +870,7 @@ function renderPeople() {
     // three faded avatars in the same shape the real ones take, so the next tap is obvious
     wrap.innerHTML = `<div class="people-empty">
       <div class="empty-avatars" aria-hidden="true">
-        <span class="empty-avatar">R</span><span class="empty-avatar">P</span><span class="empty-avatar">A</span>
+        <span class="empty-avatar">V</span><span class="empty-avatar">M</span><span class="empty-avatar">A</span>
       </div>
       <p class="empty-title">No names yet</p>
     </div>`;

@@ -69,7 +69,6 @@ body.landing {
 .eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
   font-size: .8rem;
   font-weight: 600;
   color: var(--ink-soft);
@@ -77,11 +76,6 @@ body.landing {
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 7px 15px 7px 12px;
-}
-.eyebrow .dot {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--coral);
-  box-shadow: 0 0 0 3px var(--coral-soft);
 }
 .hero-l h1 {
   font-family: var(--display);
@@ -220,10 +214,6 @@ html[data-theme="dark"] .av-3 { background: rgba(247, 245, 236, .14); color: #e9
   border-top: 1px dashed var(--line-2);
   font-size: .82rem !important; color: var(--ink-faint) !important;
   display: flex; align-items: center; gap: 8px;
-}
-.mic-dot {
-  width: 8px; height: 8px; border-radius: 50%; background: var(--coral);
-  box-shadow: 0 0 0 3px var(--coral-soft); flex: 0 0 auto;
 }
 
 /* ---------- journey: sticky device ---------- */
@@ -488,21 +478,8 @@ html[data-theme="dark"] .h-ic.h-warn { color: #ff9e94; }
   border-bottom: 1px solid var(--line);
   overflow: hidden;
 }
-/* the coral bar, in miniature — the same two-stroke mark that sits under the receipt */
-.place-media::after {
-  content: ""; position: absolute; left: 16px; bottom: 14px;
-  width: 26px; height: 4px; border-radius: 999px;
-  background: var(--coral); opacity: .85;
-}
-.place-media::before {
-  content: ""; position: absolute; left: 16px; bottom: 22px;
-  width: 26px; height: 4px; border-radius: 999px;
-  background: var(--coral); opacity: .5;
-}
 .place-media svg { width: 54px; height: 54px; opacity: .82; margin-bottom: 6px; }
 .place-media-empty { color: var(--coral); }
-.place-media-empty::after { background: var(--accent); }
-.place-media-empty::before { background: var(--accent); }
 .place-media-empty {
   box-shadow: inset 0 0 0 1px transparent;
   background-image:
