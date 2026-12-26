@@ -45,7 +45,7 @@ export const SCAN_PROMPT = [
 export function asAmount(v) {
   if (typeof v === 'number') return isFinite(v) ? round2(v) : null;
   if (v == null) return null;
-  let t = String(v).replace(/[₹,\s]/g, '').replace(/\/-$/, '').replace(/\/$/, '');
+  let t = String(v).replace(/[₹,\s]/g, '').replace(/\/-$/, '').replace(/\$/, '');
   if (!t) return null;
   let sign = 1;
   if (t[0] === '-') { sign = -1; t = t.slice(1); } else if (t[0] === '+') { t = t.slice(1); }
@@ -146,11 +146,26 @@ export function validateScan(raw) {
   }
   if (dropped) problems.push(dropped === 1 ? '1 line could not be used and was left out.' : `${dropped} lines could not be used and were left out.`);
 
-  const sum = round2(items.reduce((a, i) => a + (i.lineTotal || 0), 0) + charges.reduce((a, c) => a + c.amount, 0));
+  // Prices that already include the tax. A pharmacy bill prints "MRP inclusive of GST" and then
+  // lists CGST/SGST underneath: the printed line amounts already add up to the printed total, and
+  // only adding those tax lines pushes the bill over it. The bill's own arithmetic proves which
+  // it is — items alone = total, items + tax ≠ total — so the tax lines are kept for the record
+  // but are not added a second time.
+  const itemsSum = round2(items.reduce((a, i) => a + (i.lineTotal || 0), 0));
+  const chargesSum = round2(charges.reduce((a, c) => a + c.amount, 0));
+  const included = [];
+  if (billTotal != null && charges.length
+      && charges.every(c => c.amount > 0)
+      && Math.abs(round2(itemsSum - billTotal)) < 1
+      && Math.abs(round2(itemsSum + chargesSum - billTotal)) >= 1) {
+    included.push(...charges.splice(0, charges.length));
+  }
+
+  const sum = round2(itemsSum + charges.reduce((a, c) => a + c.amount, 0));
   const difference = billTotal == null ? null : round2(billTotal - sum);
   const mismatch = difference != null && Math.abs(difference) >= 1;
 
-  return { ok: true, items, charges, billTotal, sum, difference, mismatch, dropped, problems };
+  return { ok: true, items, charges, included, billTotal, sum, difference, mismatch, dropped, problems };
 }
 
 /** scanSourceLabel(kind) — what the review says about where the reading came from. */
