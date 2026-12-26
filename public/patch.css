@@ -186,6 +186,9 @@ html[data-theme="light"] body {
 }
 html[data-theme="light"] .nav { background: rgba(247, 245, 234, .88); }
 html[data-theme="light"] .footer { color: #4f5238; }
+/* styles.css paints the footer brand white for the dark footer; the footer is
+   transparent here, so in light mode "Hisaab" was white on a light page. */
+html[data-theme="light"] .footer .brand-name { color: #191b12; }
 html[data-theme="light"] .footer a:hover { color: #b3860a; }
 html[data-theme="light"] .receipt,
 html[data-theme="light"] .mini-receipt,
